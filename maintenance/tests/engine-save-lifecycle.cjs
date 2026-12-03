@@ -10,7 +10,7 @@ const entries=['00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-0
 async function mount(t,{ru=true,game='cs2',fetch,onSaved=async()=>{}}){
  const state=engine.createTournament(game,entries,{format:'single',grandFinal:'single',bestOf:1,groups:[],qualify:2,points:{win:3,draw:1,loss:0}});
  const Component=load('components/hub/TournamentEngine.tsx',{
-  './TournamentBracket':{default:()=>null},'./MatchSchedule':{default:Schedule},'@/lib/tournament/engine':engine,'@/lib/tournament/result-form':resultForm,
+  './DotaImportedMatch':{default:()=>null},'./TournamentBracket':{default:()=>null},'./MatchSchedule':{default:Schedule},'@/lib/tournament/engine':engine,'@/lib/tournament/result-form':resultForm,
   '@/lib/supabase/client':{createClient:()=>game==='dota2'?null:{}},'@/lib/tournament/updates':{startTournamentUpdates:()=>({stop(){},refresh(){}})},
  },{fetch:(url,options={})=>fetch(options,{revision:1,state})}).default;
  let view;await act(async()=>{view=create(React.createElement(Component,{id:'event',game,owner:true,ru,approved:entries,name:id=>'PRIVATE ENTRY '+id,onSaved,initial:{revision:1,state}}));});

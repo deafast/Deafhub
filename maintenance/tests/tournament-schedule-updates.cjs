@@ -36,7 +36,7 @@ async function mountEngine(t,ru,onSaved){
  const original=global.fetch;let update,view;let response={revision:1,state:stored.state},expired=false;const posts=[];
  global.fetch=async(_url,init={})=>{if(init.method==='POST')posts.push(JSON.parse(init.body));return expired?Response.json({error:'Sign in required'},{status:401}):Response.json(response);};
  const component=load('components/hub/TournamentEngine.tsx',{
-  './TournamentBracket':()=>null,'./MatchSchedule':Schedule,'@/lib/supabase/client':{createClient:()=>({})},
+  './DotaImportedMatch':()=>null,'./TournamentBracket':()=>null,'./MatchSchedule':Schedule,'@/lib/supabase/client':{createClient:()=>({})},
   '@/lib/tournament/updates':{startTournamentUpdates:(_client,_id,refresh)=>{update=refresh;return {stop(){},refresh};}},
   '@/lib/tournament/engine':engine,'@/lib/tournament/result-form':load('lib/tournament/result-form.ts'),
  }).default;

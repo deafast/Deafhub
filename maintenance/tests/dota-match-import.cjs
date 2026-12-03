@@ -1,0 +1,59 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const vm=require('node:vm'),ts=require('typescript'),fs=require('node:fs');
+const {timingSafeEqual}=require('node:crypto');
+const uuid=x=>'00000000-0000-4000-8000-'+String(x).padStart(12,'0');
+const tournament=uuid(1),a=uuid(2),b=uuid(3),captain=uuid(4);
+const parseDotaMatchId=x=>/^[1-9][0-9]{0,18}$/.test(String(x))?String(x):null;
+function load(path, imports, other={}){
+ const scope={exports:{},Date,Buffer,URL,Response,Error,process,...other,require:name=>imports[name]??require(name)};
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,scope);
+ return scope.exports;
+}
+function make({status='finished',result={kind:'played',a:1,b:0},user,game='dota2',size=5}={}){
+ const stats={id:'12345',winner:'a',players:[{hero:1,items:[2]}],labels:['Public nickname']};
+ const rows={
+  hub_tournaments:[{id:tournament,game,roster_size:size,organizer_id:uuid(20)}],
+  hub_engines:[{tournament_id:tournament,state:{config:{bestOf:1},matches:[{id:'U1.0',a,b,status,result}]}}],
+  hub_dota_maps:[{tournament_id:tournament,match_id:'U1.0',entry_a:a,entry_b:b,a:[{id:'private'}],map_no:1,dota_id:'12345',status:'verified',stats,mvp_index:null}],
+  hub_entry_players:[{entry_id:a,user_id:captain}],
+  hub_entries:[{tournament_id:tournament,id:a,status:'approved',team_id:uuid(7)}],
+  hub_teams:[{id:uuid(7),captain_id:captain}],
+  hub_referees:[],hub_organizers:[],
+ };
+ const db={from(name){let data=rows[name]??[];
+  const chain={select(){return chain;},eq(k,v){data=data.filter(x=>x[k]===v);return chain;},
+   neq(k,v){data=data.filter(x=>x[k]!==v);return chain;},in(k,vs){data=data.filter(x=>vs.includes(x[k]));return chain;},
+   order(){return chain;},maybeSingle(){return {data:data.at(0)??null};},
+   then(resolve){return Promise.resolve({data}).then(resolve);},
+   insert(){assert.fail('must not write this fixture');},update(){assert.fail('must not write this fixture');}
+  };return chain;}};
+ const validator={parseDotaMatchId};
+ const series=load('lib/tournament/dota-series.ts',{'./dota-import':validator});
+ const route=load('app/api/dota-match-import/route.ts',{
+  'node:crypto':{timingSafeEqual},'next/server':{NextResponse:Response},
+  '@/lib/supabase/admin':{createAdminClient:()=>db},
+  '@/lib/supabase/server':{createClient:async()=>({auth:{getUser:async()=>({data:{user:user?{id:user}:null}})}})},
+  '@/lib/request-body':{declaredBodyTooLarge:()=>false,readBoundedJson:async req=>({value:await req.json()})},
+  '@/lib/tournament/dota-import':validator,'@/lib/tournament/dota-series':series,
+  '@/lib/tournament/opendota-catalog.server':{dotaCatalog:async()=>({heroes:{1:'Anti-Mage'},items:{2:'blades'}})},
+  '@/lib/tournament/opendota.server':{fetchOpenDotaMatch:()=>assert.fail('unexpected provider call')},
+ });
+ const url=new URL('https://example.com/api/dota-match-import?tournament='+tournament+'&match=U1.0&manage=1');
+ return {route,get:()=>route.GET({nextUrl:url}),post:payload=>route.POST({nextUrl:url,headers:new Headers({origin:url.origin}),json:async()=>({tournament,match:'U1.0',id:'12345',...payload})})};
+}
+test('public card requires a finished series matching the engine score and excludes claims and identity',async()=>{
+ for(const fixture of [{status:'ready'},{result:{kind:'played',a:0,b:1}},{size:1},{game:'cs2'}]){
+  assert.deepEqual((await (await make(fixture).get()).json()).maps,[]);
+ }
+ const data=await (await make().get()).json();assert.equal(data.maps.length,1);
+ assert.equal(data.maps[0].players[0].heroName,'Anti-Mage');
+ assert.ok(!JSON.stringify(data).includes('private'));
+ assert.ok(!('claims' in data)); assert.ok(!('a' in data.maps[0]));
+});
+test('unrelated players cannot import; captains cannot assign MVP or approve substitutions',async()=>{
+ assert.equal((await make({user:uuid(99),status:'ready'}).post({action:'retry'})).status,403);
+ assert.equal((await make({user:captain}).post({action:'mvp',player:0})).status,403);
+ const row=await (await make({user:captain,status:'ready'}).get()).json();
+ assert.equal(row.captainEntry,a); assert.equal(row.judge,false);
+ assert.equal((await make({user:captain,status:'ready'}).post({action:'claim',id:'12346',map:2,replacements:[{team:'a',outgoing:'1',incoming:'2',reason:'invalid actor'}]})).status,403);
+});
