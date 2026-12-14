@@ -20,7 +20,7 @@ const field='mt-2 block w-full rounded-xl border border-white/15 bg-background p
 const card='rounded-2xl border border-white/10 bg-popover p-5';
 const button='rounded-xl bg-primary px-4 py-3 font-bold text-background disabled:opacity-40';
 type Section='teams'|'tournaments'|'matches'|'stats';
-export default function HubPanel({section,own=false,headingLevel=2,profileShowcase=false}:{section:Section;own?:boolean;headingLevel?:1|2;profileShowcase?:boolean}) {
+export default function HubPanel({section,own=false,headingLevel=2,profileShowcase=false,organizerView=false}:{organizerView?:boolean;section:Section;own?:boolean;headingLevel?:1|2;profileShowcase?:boolean}) {
  const Heading=headingLevel===1?'h1':'h2';
  const ru=useLanguageStore(s=>s.language==='ru');
  const [data,setData]=useState<HubData|null>(null);
@@ -72,7 +72,7 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
  if(!data) return <div className="space-y-6">{section==='tournaments'?<Heading className="text-3xl font-bold">{title}</Heading>:null}{gameFilter}<div className={card}>{section==='tournaments'?<h2 className="text-xl font-bold">{text('Каталог соревнований','Competition catalog')}</h2>:<Heading className="text-xl font-bold">{title}</Heading>}{section==='teams'?<><p className="mt-4 text-base leading-7 text-slate-300">{text('Создайте команду или вступите по приглашению капитана. Составы и коды доступны после входа.', 'Create a team or join with a captain’s invitation. Sign in to view rosters and invitation tools.')}</p><p className="mt-3 text-sm text-primary">Dota 2 · CS2 · EA Sports FC</p></>:null}<p role="status" className="mt-4 text-white/60">{unauth?text('Войдите, чтобы видеть составы, заявки и результаты.','Sign in to view rosters, entries and results.'):text('Не удалось загрузить данные. Попробуйте позже.','Could not load data. Please try later.')}</p>{unauth?<Link href="/sign-in" className="mt-5 inline-block text-primary">{text('Войти','Sign in')}</Link>:<button className="mt-5 text-primary" onClick={()=>void load()}>{text('Повторить','Retry')}</button>}</div></div>;
  const myTeams=data.teams.filter(t=>data.members.some(m=>m.team_id===t.id&&m.user_id===data.userId));
  const ownIds=new Set(data.ownEntryIds);
- const visibleTournaments=filterTournaments(data,game,query,own);
+ const visibleTournaments=filterTournaments(data,game,query,own).filter(t=>!organizerView||(data.organizer&&t.organizer_id===data.userId));
  const tournamentName=(id:string)=>data.tournaments.find(t=>t.id===id)?.title||'—';
  const teamName=(entryId:string)=>{const entry=data.entries.find(e=>e.id===entryId);return entry?.player_nickname||data.teams.find(t=>t.id===entry?.team_id)?.name||'—';};
  const status=(s:string)=>({pending:text('На проверке','Pending review'),approved:text('Допущена','Approved'),rejected:text('Отклонена','Rejected'),open:text('Регистрация открыта','Registration open'),closed:text('Регистрация закрыта','Registration closed'),finished:text('Завершён','Finished'),scheduled:text('Запланирован','Scheduled')}[s]||s);

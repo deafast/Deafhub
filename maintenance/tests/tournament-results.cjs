@@ -10,3 +10,21 @@ test('result API rejects guest, cross-origin, fractional score and oversized evi
 test('result API returns scoped-role denial and hides database internals',async()=>{failure={message:'Referee required'};assert.equal((await route.POST(request())).status,403);failure={message:'private SQL diagnostic'};assert.equal((await (await route.POST(request())).json()).error,'Could not save match report');failure=null;});
 const React=require('react'),Renderer=require('react-test-renderer');global.IS_REACT_ACT_ENVIRONMENT=true;
 for(const ru of [true,false])test(`captain sees report forms; unrelated player cannot submit or adjudicate RU=${ru}`,async t=>{const original=global.fetch;t.after(()=>{global.fetch=original;});let captain=true;const data=()=>({rules:{require_confirmation:true},referees:[],reports:[],confirmations:[],captainEntries:captain?[uuid(3)]:[],userId:uuid(1)});global.fetch=async url=>Response.json(url.includes('tournament-engine')?{state:{game:'cs2',matches:[{id:'U1.0',a:uuid(3),b:uuid(4),status:'ready'}]}}:data());const component=load('components/hub/TournamentResults.tsx').default;let view;const props={id:uuid(2),owner:false,ru,locked:true,name:id=>id,players:[]};await Renderer.act(async()=>{view=Renderer.create(React.createElement(component,props));});assert.equal(view.root.findAllByType('form').length,1);captain=false;await Renderer.act(async()=>{view.unmount();view=Renderer.create(React.createElement(component,props));});assert.equal(view.root.findAllByType('form').length,0);await Renderer.act(async()=>view.unmount());});
+
+test('referee queue links a disputed BO3 report to its written decision form',async t=>{
+ const original=global.fetch;t.after(()=>{global.fetch=original;});
+ const a=uuid(3),b=uuid(4),id=uuid(2),referee=uuid(7),report=uuid(8);
+ global.fetch=async url=>Response.json(url.includes('tournament-engine')
+  ?{state:{game:'dota2',matches:[{id:'U1.0',a,b,status:'ready',scheduledAt:'2026-12-15T10:00:00Z'}]}}
+  :{rules:{require_confirmation:true},referees:[{user_id:referee}],reports:[{id:report,match_id:'U1.0',is_current:true,result:{kind:'played',a:2,b:1},evidence:'Fixture screenshot',decided_by:null}],confirmations:[{report_id:report,entry_id:b,accepted:false,reason:'Fixture dispute'}],captainEntries:[],userId:referee});
+ const Component=load('components/hub/TournamentResults.tsx').default;
+ const players=[a,b].flatMap((entry_id,side)=>Array.from({length:5},(_,i)=>({entry_id,user_id:uuid(20+side*5+i),nickname:'Fixture'})));
+ let view;
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,{id,owner:false,ru:true,locked:true,name:String,players}));});
+ const link=view.root.findByType('a');
+ assert.equal(link.props.href,'#'+view.root.findByType('article').props.id);
+ const serialized=JSON.stringify(view.toJSON());
+ assert.match(serialized,/На проверке у судьи/);
+ assert.match(serialized,/Принять протокол решением судьи/);
+ await Renderer.act(async()=>view.unmount());
+});
