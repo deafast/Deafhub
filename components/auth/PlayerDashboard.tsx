@@ -117,7 +117,7 @@ export default function PlayerDashboard({profile,googleConnected,steamId,organiz
  </div><div className={styles.lower}>{games.length>0&&<div className={styles.games}>
  {games.length>1&&<button className={styles.toggle} aria-expanded={expanded} onClick={()=>expand(!expanded)}><Gamepad2 size={21}/>{t('Мои игры','My games')}<b>{games.length}</b><ChevronDown size={18}/></button>}
  <div className={games.length===1||expanded?styles.open:styles.closed}>
- {games.map(g=><button key={g.id} aria-pressed={game===g.id} onClick={()=>select(game===g.id?'':g.id)}>{gameIcon(g.id)}{g.name}<ChevronDown size={16}/></button>)}
+ {games.map(g=><button key={g.id} aria-label={g.name} aria-pressed={game===g.id} onClick={()=>select(game===g.id?'':g.id)}>{g.id==='dota2'?<Image src="/branding/game-logos/dota2.png" width={112} height={22} style={{width:112,height:'auto'}} alt=""/>:<>{gameIcon(g.id)}{g.name}</>}<ChevronDown size={16}/></button>)}
  {selected&&<div>{game==='cs2'?<><p>Premier · {selected.verifiedPremier||t('Нет данных','Unavailable')}</p><p>FACEIT · {selected.verifiedFaceit||t('Нет данных','Unavailable')}</p></>:<p>{selected.verifiedRank||t('Ранг недоступен','Rank unavailable')}</p>}
  {count!==undefined&&<p>DEAF|HUB · {t('Матчей','Matches')}: {count}{history.value?.nextCursor?'+':''}</p>}
  <button onClick={()=>setActive('history')}>{t('История матчей','Match history')}</button></div>}
