@@ -4,7 +4,7 @@ function fixture({count=1205,cap=1000,guest=false,failTable=null,repeat=false,pr
  const batches=empty?[]:Array.from({length:count},(_,i)=>({id:uuid(100+i),tournament_id:tid,status:i===count-1?'issued':'revoked',created_at:new Date(1792800000000+i*1000).toISOString()}));
  const awards=batches.flatMap((b,i)=>entryIds.map((entry_id,j)=>({id:uuid(10000+i*3+j),batch_id:b.id,entry_id,recipient_id:actor,place:j+1,created_at:b.created_at})));
  const calls=[],reads={};
- const client={auth:{getUser:async()=>({data:{user:guest?null:{id:actor}},error:null})},from:table=>{
+ const client={rpc:async()=>({data:null,error:null}),auth:{getUser:async()=>({data:{user:guest?null:{id:actor}},error:null})},from:table=>{
   const f={table,orders:[],offset:0,size:1000};calls.push(f);
   const q={select(){return q;},eq(key,value){f.eq=[key,value];return q;},in(key,value){f.in=[key,value];return q;},order(key,options){f.orders.push([key,options?.ascending!==false]);return q;},limit(value){f.size=value;return q;},range(a,b){f.offset=a;f.size=b-a+1;return q;},maybeSingle:async()=>({data:null,error:null}),then(resolve,reject){return Promise.resolve().then(()=>{
    reads[table]=(reads[table]??0)+1;if(table===failTable&&reads[table]===2)return {data:null,error:{message:'PRIVATE AWARD READ ERROR'}};

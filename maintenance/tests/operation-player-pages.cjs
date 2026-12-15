@@ -6,7 +6,7 @@ function fixture({count=2000,rosterSize=10,cap=1000,guest=false,failTable=null,r
  const attestations=players.map((p,i)=>({...p,accepted:true,policy_version:i%3?uuid(3):uuid(4)}));
  const reviews=entries.map(entry=>({entry_id:entry.id,policy_version:uuid(3),approved:true,reason:'Verified criteria'}));
  const calls=[],reads={};
- const client={auth:{getUser:async()=>({data:{user:guest?null:{id:actor}},error:null})},from:table=>{
+ const client={rpc:async()=>({data:null,error:null}),auth:{getUser:async()=>({data:{user:guest?null:{id:actor}},error:null})},from:table=>{
   const f={table,orders:[],offset:0,size:1000};calls.push(f);
   const q={select(){return q;},eq(key,value){f.eq=[key,value];return q;},in(key,value){f.in=[key,value];return q;},order(key){f.orders.push(key);return q;},limit(value){f.size=value;return q;},range(a,b){f.offset=a;f.size=b-a+1;return q;},maybeSingle:async()=>({data:{version:uuid(3)},error:null}),then(resolve,reject){return Promise.resolve().then(()=>{
    reads[table]=(reads[table]??0)+1;if(table===failTable&&reads[table]===2)return {data:null,error:{message:'PRIVATE READ DETAIL'}};

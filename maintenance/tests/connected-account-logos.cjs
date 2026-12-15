@@ -10,7 +10,7 @@ for(const ru of [true,false])for(const state of ['steam','steam-and-google','unl
  const Component=load('components/auth/PlayerDashboard.tsx',{
   '@/lib/provider-window':{openProviderWindow:()=>{}},'next/image':image,'next/link':{__esModule:true,default:p=>React.createElement('a',p)},
   '@/components/hub/MatchHistory':empty,'@/components/hub/HubPanel':empty,'@/components/r3f/AvatarView':empty,
-  './SteamProfile':Steam,'./AuthPanel':{__esModule:true,default:()=>React.createElement('button',null,'Link Steam')},
+  './SteamProfile':Steam,'./OrganizerAssignment':{__esModule:true,default:()=>null},'./AuthPanel':{__esModule:true,default:()=>React.createElement('button',null,'Link Steam')},
   '@/store/useLanguageStore':{useLanguageStore:selector=>selector({language:ru?'ru':'en'})},
  }).default;
  let view;await act(async()=>{view=create(React.createElement(Component,{profile:{nickname:'Local player',region:'europe'},googleConnected:state==='steam-and-google',steamId:state==='unlinked'?null:'76561198000000001'}));});t.after(async()=>act(async()=>view.unmount()));

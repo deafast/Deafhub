@@ -26,7 +26,7 @@ const routes=[
 function fixture(name,method,{guest=false,unavailable=false}={}){
  const writes=[];let authReads=0;
  const client={auth:{getUser:async()=>{authReads++;return {data:{user:guest?null:{id}},error:null};}},
-  rpc:async(rpc,args)=>{writes.push({rpc,args});return {data:{saved:true},error:null};},
+  rpc:async(rpc,args)=>{if(rpc==="hub_can_admin_tournament")return {data:true,error:null};writes.push({rpc,args});return {data:{saved:true},error:null};},
   from:table=>({select(){return this;},eq(){return this;},maybeSingle:async()=>({error:null,data:table==='hub_tournaments'?{organizer_id:id,game:'cs2'}:table==='hub_organizers'?{user_id:id}:table==='hub_engines'?{revision:1,state:{}}:null}),upsert:async row=>{writes.push({row});return {error:null};}}),
  };
  const handler=load('app/api/'+name+'/route.ts',{
