@@ -6,7 +6,7 @@ const db=await createTestDatabase();
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 
 try {
- for(const path of ['20261022062526_tournament_checkin.sql','20261022062542_match_confirmations.sql','20261022104233_auto_admission.sql','20261022105700_require_engine_for_confirmed_results.sql','20261215033536_organizer_game_scope.sql','20261215034041_tournament_assistants.sql','20261215040053_roster_readiness.sql','20261215040136_confirmed_leaderboards.sql'])
+ for(const path of ['20261022062526_tournament_checkin.sql','20261022062542_match_confirmations.sql','20261022104233_auto_admission.sql','20261022105700_require_engine_for_confirmed_results.sql','20261215033536_organizer_game_scope.sql','20261215034041_tournament_assistants.sql','20261215040053_roster_readiness.sql','20261215040136_confirmed_leaderboards.sql','20261215041832_cup_drafts.sql'])
   await db.exec(await readFile('supabase/migrations/'+path,'utf8'));
  const rosters=[Array.from({length:5},(_,i)=>10+i),Array.from({length:5},(_,i)=>20+i)];
  for(const n of [1,2,3,4,...rosters.flat()])await db.query('insert into auth.users(id) values($1)',[id(n)]);
@@ -22,7 +22,15 @@ try {
  await as(1);
  await db.query("select public.hub_set_organizer_game($1,'dota2',true)",[id(2)]);
  await as(2);
- await hub('create_tournament',{game:'dota2',title:'Local fixture cup',roster_size:5,starts_at:'2099-12-15T10:00:00Z',rules:'Fixture rules for this local test cup'});
+ const {rows:[draft]}=await db.query("select public.hub_save_dota_cup_draft('Local fixture cup','Fixture rules for this local test cup','2099-12-15T10:00:00Z') as id");
+ assert.equal((await db.query('select id from public.hub_tournaments')).rows.length,0);
+ await as(4);
+ assert.equal((await db.query('select id from public.hub_dota_cup_drafts')).rows.length,0);
+ await assert.rejects(db.query('select public.hub_publish_dota_cup_draft($1)',[draft.id]),{code:'42501'});
+ await as(2);
+ const publish=()=>db.query('select public.hub_publish_dota_cup_draft($1) as id',[draft.id]);
+ const {rows:[published]}=await publish();
+ assert.equal((await publish()).rows[0].id,published.id);
  const {rows:[t]}=await db.query('select id,rules_version from public.hub_tournaments');
  const tid=t.id;
  await ops('set_policy',{tournament_id:tid,body:'Fixture-only eligibility criteria',require_acceptance:false,bronze:'none'});
