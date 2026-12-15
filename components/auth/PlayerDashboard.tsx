@@ -6,6 +6,7 @@ import {openProviderWindow} from '@/lib/provider-window';
 import {LayoutDashboard,ChartNoAxesCombined,History,Users,Trophy,Wallet,Pencil,ArrowUpRight,UserRound} from 'lucide-react';
 import MatchHistory from '@/components/hub/MatchHistory';
 import HubPanel from '@/components/hub/HubPanel';
+import OrganizerAssignment from './OrganizerAssignment';
 import SteamProfile from './SteamProfile';
 import {useLanguageStore} from '@/store/useLanguageStore';
 import type {PlayerProfile} from '@/lib/profile';
@@ -13,13 +14,14 @@ import shared from '@/components/shared/CompetitionSurface.module.css';
 import styles from './PlayerDashboard.module.css';
 const playerSections=['overview','stats','history','team','tournaments','wallet'] as const;
 const icons=[LayoutDashboard,ChartNoAxesCombined,History,Users,Trophy,Wallet,Trophy];
-export default function PlayerDashboard({profile,googleConnected,steamId,organizer=false}:{organizer?:boolean;profile:PlayerProfile;googleConnected:boolean;steamId:string|null}){
+export default function PlayerDashboard({profile,googleConnected,steamId,organizer=false,siteOwner=false}:{siteOwner?:boolean;organizer?:boolean;profile:PlayerProfile;googleConnected:boolean;steamId:string|null}){
  const ru=useLanguageStore(s=>s.language==='ru');
- const sections:readonly (typeof playerSections[number]|'organization')[]=organizer?[...playerSections,'organization' as const]:playerSections;
+ const canOpenOrganization=organizer||siteOwner;
+ const sections:readonly (typeof playerSections[number]|'organization')[]=canOpenOrganization?[...playerSections,'organization' as const]:playerSections;
  const [active,setActive]=useState<typeof playerSections[number]|'organization'>('overview');
  const t=(r:string,e:string)=>ru?r:e;
  const labels=ru?['Обзор','Статистика','История игр','Команда','Турниры','Кошелёк']:['Overview','Statistics','Match history','Team','Tournaments','Wallet'];
- if(organizer)labels.push(t('Организация','Organization'));
+ if(canOpenOrganization)labels.push(t('Организация','Organization'));
  return <section className={styles.profile} data-player-profile="">
  <div className={styles.backdrop} aria-hidden="true"/>
  <div className={styles.inner}>
@@ -62,7 +64,7 @@ export default function PlayerDashboard({profile,googleConnected,steamId,organiz
   {active==='stats'?<HubPanel section="stats" own profileShowcase/>:null}
   {active==='history'?<MatchHistory/>:null}
   {active==='team'?<HubPanel section="teams" own/>:null}
-  {active==='organization'&&organizer?<HubPanel section="tournaments" organizerView/>:null}
+  {active==='organization'&&canOpenOrganization?<>{siteOwner?<OrganizerAssignment ru={ru}/>:null}{organizer?<HubPanel section="tournaments" organizerView/>:null}</>:null}
   {active==='tournaments'?<HubPanel section="tournaments" own/>:null}
   {active==='wallet'?<div className="rounded-3xl border border-white/10 p-8"><h2 className="text-2xl font-bold">{t('Кошелёк','Wallet')}</h2><p className="mt-4 text-white/50">{t('Платежи подключим последними. Баланс, взносы и вывод пока недоступны.','Payments will be connected last. Balance, fees and withdrawals are unavailable.')}</p></div>:null}
   </div>
