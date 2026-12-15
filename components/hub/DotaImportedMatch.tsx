@@ -88,7 +88,8 @@ export default function DotaImportedMatch({tournament,match,ru,teamA,teamB,manag
    {!data&&!error&&!loadError&&<p role="status">{text('Загрузка…','Loading…')}</p>}
    {data&&!data.maps.length&&<p className="text-sm text-white/60">{text('Подтверждённой статистики по картам пока нет.','No confirmed map statistics yet.')}</p>}
    {data?.maps.map(map=><section key={map.id} className="space-y-2 rounded-xl border border-white/10 p-3">
-    <h4 className="font-semibold">{text('Карта','Map')} {map.number} · {map.winner==='a'?teamA:teamB} · {text('убийства','kills')} {map.killsA??'—'}:{map.killsB??'—'}</h4>
+    <h4 className="font-semibold">{text('Карта','Map')} {map.number} · {text('Победитель','Winner')}: {map.winner==='a'?teamA:teamB}</h4>
+    <p className="text-sm break-words">{text('Убийства','Kills')}: {teamA} ({map.radiant==='a'?'Radiant':'Dire'}) {map.killsA??'—'}:{map.killsB??'—'} {teamB} ({map.radiant==='a'?'Dire':'Radiant'})</p>
     <p className="text-sm text-white/60">Match ID {map.id} · {Math.floor(map.duration/60)}:{String(map.duration%60).padStart(2,'0')}</p>
     {map.mvp!==null&&<p className="text-primary">MVP DeafHub: {map.labels[map.mvp]||text('Игрок карты','Map player')}</p>}
     <div className="overflow-x-auto"><table className="w-full text-left text-sm">
