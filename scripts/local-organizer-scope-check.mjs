@@ -10,6 +10,7 @@ try {
    '20261022104233_auto_admission.sql',
    '20261215033536_organizer_game_scope.sql',
    '20261215034041_tournament_assistants.sql',
+   '20261215050852_site_owner_tournament_access.sql',
  ]) await db.exec(await readFile('supabase/migrations/'+path,'utf8'));
  await db.exec(`insert into auth.users(id) values ('${id(1)}'),('${id(2)}'),('${id(3)}');
  insert into hub_internal.site_owners values ('${id(1)}');`);
@@ -57,5 +58,27 @@ try {
  await db.exec('reset role');
  assert.equal((await db.query('select count(*)::int as n from hub_internal.organizer_game_audit')).rows[0].n,3);
  assert.equal((await db.query("select count(*)::int as n from public.hub_ops_audit where action='assistant_review'")).rows[0].n,1);
- console.log('Organizer and scoped assistant checks passed');
+ await db.exec('set role authenticated');
+ await as(1);
+ await assign(3,'dota2');
+ for(const game of ['dota2','cs2','fc']){
+  const organizer=game==='cs2'?3:2;
+  await assign(organizer,game);
+  await as(organizer);
+  await action('create_tournament',{...fixture,title:'Owner access '+game,game,roster_size:game==='fc'?1:5});
+  const {rows:[cup]}=await db.query('select id from public.hub_tournaments where title=$1',['Owner access '+game]);
+  await as(organizer===2?3:2);
+  await assert.rejects(db.query('select public.hub_can_admin_tournament_as($1,$2)',[id(1),cup.id]),{code:'42501'});
+  assert.equal((await db.query('select public.hub_can_admin_tournament($1) as allowed',[cup.id])).rows[0].allowed,false);
+  await assert.rejects(action('close_tournament',{tournament_id:cup.id}));
+  await as(1);
+  assert.equal((await db.query('select public.hub_can_admin_tournament($1) as allowed',[cup.id])).rows[0].allowed,true);
+  await ops('set_policy',{tournament_id:cup.id,body:'Owner updated local rules',require_acceptance:false,bronze:'none'});
+  await rpcConfig(cup.id);
+  await action('close_tournament',{tournament_id:cup.id});
+  const audit=await db.query("select actor_id from public.hub_ops_audit where tournament_id=$1 and action='legacy_close_tournament'",[cup.id]);
+  assert.equal(audit.rows[0].actor_id,id(1));
+ }
+ async function rpcConfig(tid){await db.query("select public.hub_result_action('configure',$1::jsonb)",[JSON.stringify({tournament_id:tid,required:true})]);}
+ console.log('Organizer, scoped assistant, and cross-game site owner checks passed');
 }finally{await db.close();}

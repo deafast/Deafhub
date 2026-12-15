@@ -6,7 +6,7 @@ const db=await createTestDatabase();
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 
 try {
- for(const path of ['20261022062526_tournament_checkin.sql','20261022062542_match_confirmations.sql','20261022104233_auto_admission.sql','20261022105700_require_engine_for_confirmed_results.sql','20261215033536_organizer_game_scope.sql','20261215034041_tournament_assistants.sql','20261215040053_roster_readiness.sql','20261215040136_confirmed_leaderboards.sql','20261215041832_cup_drafts.sql','20261215042011_dota_reserve_rosters.sql'])
+ for(const path of ['20261022062526_tournament_checkin.sql','20261022062542_match_confirmations.sql','20261022104233_auto_admission.sql','20261022105700_require_engine_for_confirmed_results.sql','20261215033536_organizer_game_scope.sql','20261215034041_tournament_assistants.sql','20261215040053_roster_readiness.sql','20261215040136_confirmed_leaderboards.sql','20261215041832_cup_drafts.sql','20261215042011_dota_reserve_rosters.sql','20261215050852_site_owner_tournament_access.sql'])
   await db.exec(await readFile('supabase/migrations/'+path,'utf8'));
  const rosters=[Array.from({length:5},(_,i)=>10+i),Array.from({length:5},(_,i)=>20+i)];
  for(const n of [1,2,3,4,30,...rosters.flat()])await db.query('insert into auth.users(id) values($1)',[id(n)]);
@@ -60,10 +60,10 @@ try {
  const check=async(i,n)=>{await as(n);await rpc('hub_checkin_action','check_in',{entry_id:entries[i].id,window_version:window.version,ready:true});};
  for(const [i,roster] of rosters.entries())for(const n of roster)if(n!==24)await check(i,n);
  const state=createTournament('dota2',entries.map(e=>e.id),{format:'single',grandFinal:'single',bestOf:3,groups:[],qualify:2,points:{win:3,draw:1,loss:0}});
- const commit=async(revision,command,next)=>{
+ const commit=async(revision,command,next,actor=2)=>{
   await db.exec('reset role');
   await db.exec('set role service_role');
-  try{return await db.query('select public.hub_engine_commit($1,$2,$3,gen_random_uuid(),$4::jsonb,$5::jsonb)',[tid,id(2),revision,JSON.stringify(command),JSON.stringify(next)]);}
+  try{return await db.query('select public.hub_engine_commit($1,$2,$3,gen_random_uuid(),$4::jsonb,$5::jsonb)',[tid,id(actor),revision,JSON.stringify(command),JSON.stringify(next)]);}
   finally{await db.exec('reset role');await db.exec('set role authenticated');}
  };
  await assert.rejects(commit(0,{type:'launch'},state),/Complete personal check-in/);
@@ -98,10 +98,12 @@ try {
  await assert.rejects(commit(1,command,next),/Both captains must confirm/);
  await as(3);
  await rpc('hub_result_action','decide',{...matchData,report_id,reason:'Reviewed the fixture evidence and confirmed 2:1'});
- await commit(1,command,next);
+ await commit(1,command,next,1);
  const {rows:[finished]}=await db.query('select state from public.hub_engines');
  assert.equal(finished.state.phase,'finished');
  assert.equal(finished.state.champion,match.a);
+ await as(1);
+ assert.equal((await db.query('select actor_id from public.hub_engine_audit where revision=2')).rows[0].actor_id,id(1));
  const {rows:ranking}=await db.query('select * from public.hub_confirmed_leaderboards()');
  assert.equal(ranking.length,10);
  assert.equal(ranking.every(row=>row.game==='dota2'&&Number(row.matches)===1),true);

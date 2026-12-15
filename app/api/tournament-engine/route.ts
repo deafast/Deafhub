@@ -44,12 +44,12 @@ export async function POST(req:NextRequest) {
  const p=parsed.data;
  const [t,role,stored,prior]=await Promise.all([
   client.from('hub_tournaments').select('game,organizer_id').eq('id',p.tournament_id).maybeSingle(),
-  client.from('hub_organizers').select('user_id').eq('user_id',user.id).maybeSingle(),
+  client.rpc('hub_can_admin_tournament',{tid:p.tournament_id}),
   client.from('hub_engines').select('revision,state').eq('tournament_id',p.tournament_id).maybeSingle(),
   client.from('hub_engine_audit').select('command,actor_id').eq('tournament_id',p.tournament_id).eq('request_id',p.request_id).maybeSingle(),
  ]);
  if([t,role,stored,prior].some(r=>r.error))return reply({error:'Tournament engine unavailable'},503);
- if(t.data?.organizer_id!==user.id||!role.data)return reply({error:'Organizer required'},403);
+ if(!t.data||role.data!==true)return reply({error:'Organizer required'},403);
  if(prior.data) {
   // JSONB comparison happens in the RPC; this also handles keys in a different order.
   const {data,error:retryError}=await admin.rpc('hub_engine_commit',{tid:p.tournament_id,actor:user.id,expected:p.revision,request_id:p.request_id,command:p.command,next_state:stored.data?.state});
@@ -78,7 +78,7 @@ export async function POST(req:NextRequest) {
  const {data,error:saveError}=await admin.rpc('hub_engine_commit',{tid:p.tournament_id,actor:user.id,expected:p.revision,request_id:p.request_id,command:p.command,next_state:next});
  if(saveError) {
   const allowed=['Organizer required','Revision conflict','Idempotency key reused','Review entries and remove manual scheduling before launch','Approved entries changed','Tournament rules are locked','Publish participation and award rules before launch','Third-place rule does not match the format','Complete player confirmations and organizer review first','Revoke awards before correcting results','Complete personal check-in before launch','Both captains must confirm the current result or a referee must decide'];
-  return reply({error:allowed.includes(saveError.message)?saveError.message:'Could not save tournament'},saveError.message==='Revision conflict'?409:400);
+  return reply({error:allowed.includes(saveError.message)?saveError.message:'Could not save tournament'},saveError.message==='Revision conflict'?409:saveError.code==='42501'||saveError.message==='Organizer required'?403:400);
  }
  return reply(data);
 }

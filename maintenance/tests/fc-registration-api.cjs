@@ -13,9 +13,19 @@ test('unknown skill labels remain unknown instead of inventing a rating',()=>{as
 const engine=load('lib/tournament/engine.ts');
 const draw=load('lib/tournament/fc-groups.ts');
 const entrants=Array.from({length:8},(_,i)=>({id:`00000000-0000-4000-8000-${String(i+10).padStart(12,'0')}`,skill_level:i<2?'strong':i<6?'intermediate':'amateur'}));
-let tournamentOwner='owner',savedState=null,engineCalls=0;
-const engineClient={auth:client.auth,from:table=>({select:()=>({eq(){return this},maybeSingle:async()=>({data:table==='hub_tournaments'?{game:'fc',organizer_id:tournamentOwner}:table==='hub_organizers'?{user_id:'owner'}:null,error:null}),then(resolve){return Promise.resolve({data:entrants,error:null}).then(resolve)}})})};
-const engineRoute=load('app/api/tournament-engine/route.ts',{'next/server':{NextResponse:{json:(value,init)=>Response.json(value,init)}},'@/lib/supabase/server':{createClient:async()=>engineClient},'@/lib/supabase/admin':{createAdminClient:()=>({rpc:async(_,args)=>{engineCalls++;savedState=args.next_state;return {data:{revision:1,state:savedState},error:null}}})},'@/lib/tournament/engine':engine,'@/lib/tournament/fc-groups':draw});
+let siteOwner=false,tournamentOwner='owner',savedState=null,savedActor=null,engineCalls=0;
+const engineClient={rpc:async()=>({data:siteOwner||tournamentOwner===user?.id,error:null}),auth:client.auth,from:table=>({select:()=>({eq(){return this},maybeSingle:async()=>({data:table==='hub_tournaments'?{game:'fc',organizer_id:tournamentOwner}:table==='hub_organizers'?{user_id:'owner'}:null,error:null}),then(resolve){return Promise.resolve({data:entrants,error:null}).then(resolve)}})})};
+const engineRoute=load('app/api/tournament-engine/route.ts',{'next/server':{NextResponse:{json:(value,init)=>Response.json(value,init)}},'@/lib/supabase/server':{createClient:async()=>engineClient},'@/lib/supabase/admin':{createAdminClient:()=>({rpc:async(_,args)=>{engineCalls++;savedState=args.next_state;savedActor=args.actor;return {data:{revision:1,state:savedState},error:null}}})},'@/lib/tournament/engine':engine,'@/lib/tournament/fc-groups':draw});
 const launch={tournament_id:body.tournament_id,revision:0,request_id:body.rules_version,command:{type:'launch',entries:entrants.map(e=>e.id),config:{format:'double',grandFinal:'reset',bestOf:1,groups:[{id:'A',entries:entrants.slice(0,4).map(e=>e.id)},{id:'B',entries:entrants.slice(4).map(e=>e.id)}],qualify:2,points:{win:3,draw:1,loss:0}}}};
 test('FC engine draws from approved database levels instead of client group assignments',async()=>{user={id:'owner'};engineCalls=0;const response=await engineRoute.POST(request(launch));assert.equal(response.status,200);assert.equal(engineCalls,1);for(const group of savedState.config.groups){assert.equal(group.entries.filter(id=>entrants.find(e=>e.id===id).skill_level==='strong').length,1);assert.equal(group.entries.filter(id=>entrants.find(e=>e.id===id).skill_level==='intermediate').length,2);}});
 test('FC engine rejects non-owner and changed approved participants before persistence',async()=>{engineCalls=0;tournamentOwner='someone-else';assert.equal((await engineRoute.POST(request(launch))).status,403);tournamentOwner='owner';const changed=JSON.parse(JSON.stringify(launch));changed.command.entries[0]='00000000-0000-4000-8000-000000009999';assert.equal((await engineRoute.POST(request(changed))).status,409);assert.equal(engineCalls,0);});
+
+test('site owner can launch another organizer’s EA FC bracket with their own actor ID',async()=>{
+ tournamentOwner='another-organizer';siteOwner=true;user={id:'site-owner'};engineCalls=0;
+ try{
+  const response=await engineRoute.POST(request({...launch,actor:'forged'}));
+  assert.equal(response.status,200);
+  assert.equal(engineCalls,1);
+  assert.equal(savedActor,'site-owner');
+ }finally{siteOwner=false;tournamentOwner='owner';user={id:'owner'};}
+});

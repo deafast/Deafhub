@@ -46,7 +46,7 @@ async function context(db:Admin,tournament:string,match:string,uid?:string) {
    db.from('hub_entry_players').select('entry_id,user_id').in('entry_id',[a,b]).eq('user_id',uid),
    db.from('hub_entries').select('id,team_id').eq('tournament_id',tournament).in('id',[a,b]).eq('status','approved'),
    db.from('hub_referees').select('user_id').eq('tournament_id',tournament).eq('user_id',uid).maybeSingle(),
-   db.from('hub_organizers').select('user_id').eq('user_id',uid).maybeSingle(),
+   db.rpc('hub_can_admin_tournament_as',{actor:uid,tid:tournament}),
   ]);
   if([rosters,entries,referee,organizer].some(x=>x.error)) throw Error('unavailable');
   const ownEntries=new Set((rosters.data??[]).map(x=>x.entry_id));
@@ -56,7 +56,7 @@ async function context(db:Admin,tournament:string,match:string,uid?:string) {
    if(teams.error)throw Error('unavailable');
    captainEntry=(entries.data??[]).find(x=>ownEntries.has(x.id)&&teams.data?.some(y=>y.id===x.team_id))?.id;
   }
-  judge=!ownEntries.size&&Boolean(referee.data||(organizer.data&&t.data.organizer_id===uid));
+  judge=!ownEntries.size&&Boolean(referee.data||organizer.data===true);
  }
  return {m,a,b,bestOf:state.config.bestOf,captain:Boolean(captainEntry),captainEntry,judge};
 }

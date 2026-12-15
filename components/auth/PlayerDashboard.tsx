@@ -64,7 +64,7 @@ export default function PlayerDashboard({profile,googleConnected,steamId,organiz
   {active==='stats'?<HubPanel section="stats" own profileShowcase/>:null}
   {active==='history'?<MatchHistory/>:null}
   {active==='team'?<HubPanel section="teams" own/>:null}
-  {active==='organization'&&canOpenOrganization?<>{siteOwner?<OrganizerAssignment ru={ru}/>:null}{organizer?<HubPanel section="tournaments" organizerView/>:null}</>:null}
+  {active==='organization'&&canOpenOrganization?<>{siteOwner?<OrganizerAssignment ru={ru}/>:null}{canOpenOrganization?<HubPanel section="tournaments" organizerView/>:null}</>:null}
   {active==='tournaments'?<HubPanel section="tournaments" own/>:null}
   {active==='wallet'?<div className="rounded-3xl border border-white/10 p-8"><h2 className="text-2xl font-bold">{t('Кошелёк','Wallet')}</h2><p className="mt-4 text-white/50">{t('Платежи подключим последними. Баланс, взносы и вывод пока недоступны.','Payments will be connected last. Balance, fees and withdrawals are unavailable.')}</p></div>:null}
   </div>

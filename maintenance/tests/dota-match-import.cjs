@@ -20,7 +20,7 @@ function make({status='finished',result={kind:'played',a:1,b:0},user,game='dota2
   hub_teams:[{id:uuid(7),captain_id:captain}],
   hub_referees:[],hub_organizers:[],
  };
- const db={from(name){let data=rows[name]??[];
+ const db={rpc:async()=>({data:false,error:null}),from(name){let data=rows[name]??[];
   const chain={select(){return chain;},eq(k,v){data=data.filter(x=>x[k]===v);return chain;},
    neq(k,v){data=data.filter(x=>x[k]!==v);return chain;},in(k,vs){data=data.filter(x=>vs.includes(x[k]));return chain;},
    order(){return chain;},maybeSingle(){return {data:data.at(0)??null};},

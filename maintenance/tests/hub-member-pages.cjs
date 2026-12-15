@@ -3,7 +3,7 @@ const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0'),tid=uuid(1),
 function fixture(count,{cap=1000,guest=false,failAt=Infinity,repeat=false,selected=false,emptySelected=false,ownerInData=false,ownTeamFails=false}={}){
  const members=Array.from({length:count},(_,i)=>({team_id:uuid(2+Math.floor(i/10)),user_id:uuid(10000+i),nickname:'Player '+i}));
  const calls=[];let memberQueries=0;
- const client={auth:{getUser:async()=>({data:{user:guest?null:{id:uuid(ownerInData?10000:9000)}},error:null})},from:table=>{
+ const client={rpc:async()=>({data:{games:[]},error:null}),auth:{getUser:async()=>({data:{user:guest?null:{id:uuid(ownerInData?10000:9000)}},error:null})},from:table=>{
   const f={table,orders:[],offset:0,size:1000};calls.push(f);
   const q={select(){return q;},order(key){f.orders.push(key);return q;},eq(key,value){f.eq=[key,value];return q;},in(key,value){f.in=[key,value];return q;},limit(value){f.size=value;return q;},range(a,b){f.offset=a;f.size=b-a+1;return q;},maybeSingle:async()=>({data:null,error:null}),then(resolve,reject){
    return Promise.resolve().then(()=>{
