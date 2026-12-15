@@ -1,0 +1,4 @@
+{
+  "git": {"deploymentEnabled": {"preview/deafhub-test-site": false}},
+  "headers": [{"source": "/(.*)", "headers": [{"key": "X-Robots-Tag", "value": "noindex, nofollow"}]}]
+}
