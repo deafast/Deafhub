@@ -10,15 +10,18 @@ export default function DotaImportedMatch({tournament,match,ru,teamA,teamB,manag
 }){
  const [open,setOpen]=useState(false),[data,setData]=useState<Data|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[id,setId]=useState('');
  const [reported,setReported]=useState(false),[subCount,setSubCount]=useState(1);
+ const [loadError,setLoadError]=useState(false);
  const controller=useRef<AbortController|null>(null), posting=useRef(false);
  const text=(r:string,e:string)=>ru?r:e;
  const query=new URLSearchParams({tournament,match,...(manage?{manage:'1'}:{})}).toString();
  const load=useCallback(async(signal:AbortSignal)=>{
+  if(signal.aborted)return;
+  setLoadError(false);
   try{
    const r=await fetch(endpoint+'?'+query,{cache:'no-store',signal});
    if(!r.ok)throw Error('unavailable');
    const d=await r.json();if(!signal.aborted){setData(d);setError('');}
-  }catch{if(!signal.aborted)setError('unavailable');}
+  }catch{if(!signal.aborted)setLoadError(true);}
  },[query]);
  useEffect(()=>{
   if(!open)return;
@@ -65,7 +68,14 @@ export default function DotaImportedMatch({tournament,match,ru,teamA,teamB,manag
   <summary className="cursor-pointer text-sm text-primary">{text('Карты Dota 2 и статистика','Dota 2 maps and stats')}</summary>
   {open&&<div className="mt-3 space-y-3">
    {error&&<p role="alert" className="text-sm text-red-300">{errors[error]??text('Не удалось выполнить действие. Повторите попытку.','Could not complete the action. Try again.')}</p>}
-   {!data&&!error&&<p role="status">{text('Загрузка…','Loading…')}</p>}
+   {loadError&&<div className="space-y-2">
+    <p role="alert" className="text-sm text-red-300">{text('Не удалось загрузить статистику карт.','Could not load map statistics.')}</p>
+    <button className={controls} type="button" disabled={busy} onClick={()=>{
+     const request=controller.current;
+     if(request)void load(request.signal);
+    }}>{text('Повторить загрузку','Retry loading')}</button>
+   </div>}
+   {!data&&!error&&!loadError&&<p role="status">{text('Загрузка…','Loading…')}</p>}
    {data&&!data.maps.length&&<p className="text-sm text-white/60">{text('Подтверждённой статистики по картам пока нет.','No confirmed map statistics yet.')}</p>}
    {data?.maps.map(map=><section key={map.id} className="space-y-2 rounded-xl border border-white/10 p-3">
     <h4 className="font-semibold">{text('Карта','Map')} {map.number} · {map.winner==='a'?teamA:teamB} · {text('убийства','kills')} {map.killsA??'—'}:{map.killsB??'—'}</h4>

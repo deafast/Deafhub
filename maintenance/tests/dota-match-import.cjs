@@ -6,7 +6,7 @@ const tournament=uuid(1),a=uuid(2),b=uuid(3),captain=uuid(4);
 const parseDotaMatchId=x=>/^[1-9][0-9]{0,18}$/.test(String(x))?String(x):null;
 function load(path, imports, other={}){
  const scope={exports:{},Date,Buffer,URL,Response,Error,process,...other,require:name=>imports[name]??require(name)};
- vm.runInNewContext(ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,scope);
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync(path,'utf8'),{fileName:path,compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,scope);
  return scope.exports;
 }
 function make({status='finished',result={kind:'played',a:1,b:0},user,game='dota2',size=5}={}){
@@ -56,4 +56,33 @@ test('unrelated players cannot import; captains cannot assign MVP or approve sub
  const row=await (await make({user:captain,status:'ready'}).get()).json();
  assert.equal(row.captainEntry,a); assert.equal(row.judge,false);
  assert.equal((await make({user:captain,status:'ready'}).post({action:'claim',id:'12346',map:2,replacements:[{team:'a',outgoing:'1',incoming:'2',reason:'invalid actor'}]})).status,403);
+});
+
+test('map statistics can be reloaded after a failed read without posting a result', async t => {
+ const React=require('react'), Renderer=require('react-test-renderer');
+ global.IS_REACT_ACT_ENVIRONMENT=true;
+ const requests=[];
+ let initialLoad;
+ const loaded=new Promise(resolve=>{initialLoad=resolve;});
+ const Component=load('components/hub/DotaImportedMatch.tsx',{},{
+  URLSearchParams,AbortController,setTimeout,clearTimeout,
+  fetch:async (url,options)=>{
+   requests.push({url,method:options.method??'GET'});
+   if(requests.length===1){initialLoad();return Response.json({}, {status:503});}
+   return Response.json({maps:[]});
+  },
+ }).default;
+ let view;
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,{
+  tournament, match:'U1.0', ru:false, teamA:'A', teamB:'B',
+ }));});
+ t.after(async()=>Renderer.act(async()=>view.unmount()));
+ await Renderer.act(async()=>view.root.findByType('details').props.onToggle({currentTarget:{open:true}}));
+ await Renderer.act(async()=>loaded);
+ const button=view.root.findByType('button');
+ assert.equal(button.children.join(''),'Retry loading');
+ await Renderer.act(async()=>button.props.onClick());
+ assert.match(JSON.stringify(view.toJSON()),/No confirmed map statistics yet/);
+ assert.deepEqual(requests.map(request=>request.method),['GET','GET']);
+ assert.equal(requests[0].url,requests[1].url);
 });
