@@ -17,10 +17,13 @@
 .roles,.numbers>div,.games,.right section>button{padding:12px;border-radius:12px;background:#ffffff09;border:1px solid #ffffff14}
 .roster{margin-top:10px;gap:6px}
 .roster span{width:36px;border:1px solid #a6b4c7}
-.inner nav button,.identity>a,.identity>button,.center section>a,.games button,.right section>:is(a,button),.stripProvider,.stripProvider a{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 12px;border-radius:10px;background:#ffffff0b;border:1px solid #ffffff19;font-weight:600;cursor:pointer}
+.inner nav button,.identity>a,.identity>button,.center section>a,.games button,.right section>:is(a,button){display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 12px;border-radius:10px;background:#ffffff0b;border:1px solid #ffffff19;font-weight:600;cursor:pointer}
 .inner nav button[aria-current],.games button[aria-pressed=true]{color:#39d6c1;border-color:#39d6c1}
-.stripProvider,.stripProvider a{width:44px;padding:6px}
-.stripProvider a{padding:0;background:none;border:none}
+.stripProvider,.stripProvider a{display:grid;place-items:center;width:44px;height:44px;padding:0;border:none;background:none;position:relative}
+.stripProvider:has(>p){width:auto;height:auto}
+.stripProvider:has(img)::before{content:"";position:absolute;inset:6px;border-radius:8px;background:#ffffff0b;border:1px solid #ffffff20;pointer-events:none}
+.stripProvider img{position:relative;width:20px;height:20px;object-fit:contain}
+.stripProvider:focus-within::before,.stripProvider:active::before{border-color:#39d6c1}
 .grid .action{background:linear-gradient(110deg,#133546,#152238);border-color:#39d6c1}
 .center .action>a{background:#39d6c1;color:#0b1220;justify-self:start;padding-inline:24px}
 .center section>a,.right section>button,.games summary{justify-content:space-between;text-align:left}
@@ -44,7 +47,7 @@
 .tools,.roles strong,.stats>h2,.event>a,.action>h2,.tools>*{display:flex;align-items:center;gap:8px}
 .tools>*{flex:1;justify-content:center;min-height:44px;background:#ffffff0b;border:1px solid #ffffff20;border-radius:8px;font-size:13px}
 .roles{justify-content:space-evenly}
-.accountStrip{justify-content:space-evenly;padding-block:6px 12px;border-bottom:1px solid #ffffff1a}
+.accountStrip{justify-content:center;gap:0;padding-block:6px 12px;border-bottom:1px solid #ffffff1a}
 .grid .action{justify-items:center;gap:7px;border-color:#39d6c1}
 .grid .action>a{justify-self:center;min-height:42px}
 .event strong{flex:1}
@@ -83,7 +86,7 @@
 .identity h2,.wallet,.chart,.grid .numbers,.games .closed{display:none}
 .identity .tools{grid-column:1/-1;grid-row:4;justify-content:start;padding-right:184px;gap:4px}
 .tools>*{font-size:0;gap:0;min-width:44px;flex:0 1 50%}
-.accountStrip{grid-row:4;grid-column:1/-1;justify-self:end;gap:2px;border:0;padding:0}
+.accountStrip{grid-row:4;grid-column:1/-1;justify-self:end;gap:0;border:0;padding:0}
 .identity .manage{grid-column:1/-1;justify-content:space-between;margin-top:6px}
 .grid .action,.grid .event,.identity .manage,.games .toggle{border:1px solid #39d6c180;border-left:2px solid #39d6c1;border-radius:10px;background:linear-gradient(100deg,#123145,#152238)}
 .grid .action,.grid .event{padding:10px 12px;gap:4px}
