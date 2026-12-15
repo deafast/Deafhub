@@ -4,8 +4,8 @@ type Window={version:string;enabled:boolean;opens_at:string|null;closes_at:strin
 type Checkin={entry_id:string;user_id:string;ready:boolean;window_version:string;rules_version:string;policy_version:string|null};
 type Readiness={entry_id:string;user_id:string;nickname:string;steam_linked:boolean|null;admission:string;checked_in:boolean;checkin_enabled:boolean};
 type Props={id:string;owner:boolean;ru:boolean;locked:boolean;userId:string;players:{entry_id:string;user_id:string;nickname:string}[];entries:{id:string;status:string}[];policyVersion:string|null;name:(id:string)=>string};
-const field='mt-2 block w-full rounded-xl border border-white/15 bg-background p-3 text-white';
-const button='rounded-xl bg-primary px-4 py-3 font-bold text-background disabled:opacity-40';
+const field='mt-2 block min-h-11 w-full min-w-0 max-w-full rounded-xl border border-white/15 bg-background p-3 text-white';
+const button='min-h-11 rounded-xl bg-primary px-4 py-3 font-bold text-background disabled:opacity-40';
 const errors:Record<string,[string,string]>={
  'Organizer required':['Действие доступно организатору.','Organizer access required.'],
  'Check-in is locked after launch':['После запуска готовность зафиксирована.','Check-in is locked after launch.'],
