@@ -3,9 +3,9 @@ const React=require('react'),{create,act}=require('react-test-renderer');global.
 const uid='00000000-0000-4000-8000-000000000001',entry='00000000-0000-4000-8000-000000000002';
 for(const ru of [true,false])for(const kind of ['operations','checkin','results'])for(const phase of ['response','json','failure'])test(`${kind} rejects save completion from before GET401 and permits recovery ${phase} RU=${ru}`,async()=>{
  let gets=0,posts=0,saved=0,finishGet,finishPost;
- const data=kind==='operations'?{userId:uid,policy:{version:uid,body:'PRIVATE PARTICIPATION RULES',require_acceptance:true,bronze:'none'},players:[],attestations:[],reviews:[],batches:[],awards:[],audit:[],engineAudit:[]}:kind==='checkin'?{window:{version:uid,enabled:true,opens_at:'2026-10-01T10:00:00Z',closes_at:'2027-01-01T10:00:00Z'},checkins:[],rulesVersion:uid}:{rules:{require_confirmation:false},referees:[],reports:[],confirmations:[],captainEntries:[],userId:uid};
+ const data=kind==='operations'?{userId:uid,policy:{version:uid,body:'PRIVATE PARTICIPATION RULES',require_acceptance:true,bronze:'none'},players:[],attestations:[],reviews:[],batches:[],awards:[],audit:[],engineAudit:[]}:kind==='checkin'?{window:{version:uid,enabled:true,opens_at:new Date(Date.now()-60_000).toISOString(),closes_at:new Date(Date.now()+60_000).toISOString()},checkins:[],rulesVersion:uid}:{rules:{require_confirmation:false},referees:[],reports:[],confirmations:[],captainEntries:[],userId:uid};
  const child={__esModule:true,default:()=>null},files={operations:'TournamentOperations',checkin:'TournamentCheckin',results:'TournamentResults'};
- const scope={exports:{},Error,AbortController,fetch:async(url,options={})=>{
+ const scope={exports:{},Error,AbortController,setTimeout,clearTimeout,fetch:async(url,options={})=>{
   if(options.method==='POST'){
    if(++posts>1)return Response.json({saved:true});
    if(phase==='json')return {ok:true,status:200,json:()=>new Promise(resolve=>{finishPost=()=>resolve({saved:true});})};

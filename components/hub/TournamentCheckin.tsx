@@ -86,7 +86,7 @@ export default function TournamentCheckin({id,owner,ru,locked,userId,players,ent
    <p className="font-bold">{name(entry.id)}</p>
    {owner?<p>{text('Готовы','Checked in')}: {ready.length}/{roster.length}</p>:null}
    {mine?<div className="space-y-3">
-    <div role="status" className="space-y-1">
+    <div aria-live="polite" aria-atomic="true" className="space-y-1">
      <p>{checkedIn?text('Вы подтвердили готовность.','You are checked in.'):text('Ваша готовность не подтверждена.','You have not checked in.')}</p>
      {!locked&&!isOpen?<p className="text-sm text-white/70">{now<opensAt?text('Check-in ещё не открыт.','Check-in has not opened yet.'):text('Окно check-in закрыто.','The check-in window is closed.')}</p>:null}
      {!locked&&isOpen&&!checkedIn?<p>{text('Подтвердите готовность до окончания check-in.','Check in before the window closes.')}</p>:null}

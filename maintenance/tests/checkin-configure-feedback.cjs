@@ -4,7 +4,7 @@ const React=require('react'),{create,act}=require('react-test-renderer');
 global.IS_REACT_ACT_ENVIRONMENT=true;
 for(const ru of [true,false])test(`invalid check-in window replaces earlier saved feedback RU=${ru}`,async t=>{
  let posts=0;
- const scope={exports:{},Error,AbortController,FormData:class{constructor(values){this.values=values;}get(key){return this.values[key]??null;}},fetch:async(_url,options={})=>{
+ const scope={exports:{},Error,AbortController,setTimeout,clearTimeout,FormData:class{constructor(values){this.values=values;}get(key){return this.values[key]??null;}},fetch:async(_url,options={})=>{
   if(options.method==='POST'){posts++;return Response.json({saved:true});}
   return Response.json({window:null,checkins:[],rulesVersion:'rules'});
  },require};
