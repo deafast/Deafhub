@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 type Window={version:string;enabled:boolean;opens_at:string|null;closes_at:string|null};
 type Checkin={entry_id:string;user_id:string;ready:boolean;window_version:string;rules_version:string;policy_version:string|null};
+type Readiness={entry_id:string;user_id:string;nickname:string;steam_linked:boolean|null;admission:string;checked_in:boolean;checkin_enabled:boolean};
 type Props={id:string;owner:boolean;ru:boolean;locked:boolean;userId:string;players:{entry_id:string;user_id:string;nickname:string}[];entries:{id:string;status:string}[];policyVersion:string|null;name:(id:string)=>string};
 const field='mt-2 block w-full rounded-xl border border-white/15 bg-background p-3 text-white';
 const button='rounded-xl bg-primary px-4 py-3 font-bold text-background disabled:opacity-40';
@@ -17,7 +18,7 @@ const errors:Record<string,[string,string]>={
  'Sign in required':['Войдите в аккаунт.','Sign in to continue.'],
 };
 export default function TournamentCheckin({id,owner,ru,locked,userId,players,entries,policyVersion,name}:Props){
- const [data,setData]=useState<{window:Window|null;checkins:Checkin[];rulesVersion:string}|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(false);
+ const [data,setData]=useState<{window:Window|null;checkins:Checkin[];roster?:Readiness[];rulesVersion:string}|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(false);
  const request=useRef<AbortController|null>(null);
  const lifecycle=useRef(0),saving=useRef(false),sessionGeneration=useRef(0);
  const fail=useCallback((e:unknown)=>{const message=e instanceof Error?e.message:'Unavailable';setError(message);if(message==='Sign in required'){sessionGeneration.current++;request.current?.abort();setData(null);setNotice(false);}},[]);
@@ -44,6 +45,20 @@ export default function TournamentCheckin({id,owner,ru,locked,userId,players,ent
  <label className="block">{text('Причина изменения','Reason for change')}<input name="reason" className={field} required minLength={3} maxLength={500}/></label>
  <p className="text-sm text-white/70">{text('Изменение окна сбрасывает актуальность прежнего check-in. Отсутствие готовности блокирует запуск, но не создаёт автоматических поражений.','Changing the window invalidates earlier check-ins. Missing check-in blocks launch; it never creates automatic forfeits.')}</p>
  <button disabled={busy} className={button}>{text('Сохранить окно check-in','Save check-in window')}</button></form>:null}
+ {entries.map(entry=>{
+  const rows=data?.roster?.filter(player=>player.entry_id===entry.id)??[];
+  if(!rows.length)return null;
+  const total=players.filter(player=>player.entry_id===entry.id).length;
+  return <section key={entry.id} className="space-y-2 border-t border-white/10 pt-3">
+   <h5 className="font-bold">{name(entry.id)}</h5>
+   {rows[0].checkin_enabled&&rows.length===total?<p>{text('Отметились','Checked in')}: {rows.filter(player=>player.checked_in).length}/{total}</p>:null}
+   <ul className="space-y-2">{rows.map(player=><li key={player.user_id} className="break-words rounded-lg border border-white/10 p-2 text-sm">
+    <strong>{player.nickname}</strong>
+    <div>{player.steam_linked===null?null:player.steam_linked?text('Steam привязан','Steam linked'):text('Требуется привязать Steam','Link Steam')} {player.admission==='approved'?text('· Допущен','· Approved'):player.admission==='rejected'?text('· Не допущен','· Rejected'):text('· Заявка на проверке','· Entry under review')}</div>
+    <div>{player.checked_in?text('Check-in пройден','Checked in'):!player.checkin_enabled?text('Check-in выключен','Check-in disabled'):player.admission!=='approved'?text('Check-in после допуска','Check-in after approval'):text('Игрок ещё не прошёл check-in','Player still needs to check in')}</div>
+   </li>)}</ul>
+  </section>;
+ })}
  {w?.enabled?entries.filter(e=>e.status==='approved').map(e=>{const roster=players.filter(p=>p.entry_id===e.id),mine=roster.find(p=>p.user_id===userId),ready=data!.checkins.filter(c=>c.entry_id===e.id&&current(c));return owner||mine?<div key={e.id} className="space-y-3 border-t border-white/10 pt-3"><p className="font-bold">{name(e.id)}</p>{owner?<p>{text('Готовы','Checked in')}: {ready.length}/{roster.length}</p>:null}{mine?<><p>{ready.some(c=>c.user_id===userId)?text('Вы подтвердили готовность.','You are checked in.'):text('Ваша готовность не подтверждена.','You have not checked in.')}</p>{!locked?<div className="flex flex-wrap gap-3"><button disabled={busy} className={button} onClick={()=>void save({action:'check_in',entry_id:e.id,window_version:w.version,ready:true})}>{text('Я готов к турниру','Check in')}</button><button disabled={busy} className="min-h-11 rounded-xl border border-white/15 px-4 py-3 disabled:opacity-40" onClick={()=>void save({action:'check_in',entry_id:e.id,window_version:w.version,ready:false})}>{text('Отменить готовность','Withdraw check-in')}</button></div>:null}</>:null}</div>:null;}):null}
  </section>;
 }

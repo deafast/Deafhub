@@ -6,7 +6,7 @@ const db=await createTestDatabase();
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 
 try {
- for(const path of ['20261022062526_tournament_checkin.sql','20261022062542_match_confirmations.sql','20261022104233_auto_admission.sql','20261022105700_require_engine_for_confirmed_results.sql','20261215033536_organizer_game_scope.sql','20261215034041_tournament_assistants.sql'])
+ for(const path of ['20261022062526_tournament_checkin.sql','20261022062542_match_confirmations.sql','20261022104233_auto_admission.sql','20261022105700_require_engine_for_confirmed_results.sql','20261215033536_organizer_game_scope.sql','20261215034041_tournament_assistants.sql','20261215040053_roster_readiness.sql','20261215040136_confirmed_leaderboards.sql'])
   await db.exec(await readFile('supabase/migrations/'+path,'utf8'));
  const rosters=[Array.from({length:5},(_,i)=>10+i),Array.from({length:5},(_,i)=>20+i)];
  for(const n of [1,2,3,4,...rosters.flat()])await db.query('insert into auth.users(id) values($1)',[id(n)]);
@@ -56,6 +56,16 @@ try {
   finally{await db.exec('reset role');await db.exec('set role authenticated');}
  };
  await assert.rejects(commit(0,{type:'launch'},state),/Complete personal check-in/);
+ await as(rosters[1][0]);
+ const {rows:readiness}=await db.query('select * from public.hub_roster_readiness($1)',[tid]);
+ assert.equal(readiness.length,5);
+ assert.equal(readiness.filter(p=>p.checked_in).length,4);
+ assert.equal(readiness.find(p=>p.user_id===id(24)).checked_in,false);
+ assert.equal(readiness.every(p=>p.steam_linked===false),true);
+ await as(21);
+ assert.equal((await db.query('select * from public.hub_roster_readiness($1)',[tid])).rows.length,1);
+ await as(1);
+ assert.equal((await db.query('select * from public.hub_roster_readiness($1)',[tid])).rows.length,10);
  await check(1,24);
  await commit(0,{type:'launch'},state);
  const match=state.matches.find(m=>m.status==='ready');
@@ -75,5 +85,9 @@ try {
  const {rows:[finished]}=await db.query('select state from public.hub_engines');
  assert.equal(finished.state.phase,'finished');
  assert.equal(finished.state.champion,match.a);
+ const {rows:ranking}=await db.query('select * from public.hub_confirmed_leaderboards()');
+ assert.equal(ranking.length,10);
+ assert.equal(ranking.every(row=>row.game==='dota2'&&Number(row.matches)===1),true);
+ assert.equal(ranking.filter(row=>Number(row.wins)===1).length,5);
  console.log('Dota 5v5 local SQL: registration, scoped review, missing check-in, BO3 dispute, referee ruling, champion PASS');
 }finally{await db.close();}

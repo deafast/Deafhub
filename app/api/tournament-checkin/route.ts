@@ -14,13 +14,14 @@ export async function GET(req:NextRequest){
  const id=uuid.safeParse(req.nextUrl.searchParams.get('id'));if(!id.success)return reply({error:'Invalid tournament'},400);
  const entries=await client.from('hub_entries').select('id').eq('tournament_id',id.data);
  if(entries.error)return reply({error:'Check-in unavailable'},503);
- const [window,checkins,tournament]=await Promise.all([
+ const [window,checkins,tournament,roster]=await Promise.all([
   client.from('hub_checkin_windows').select('*').eq('tournament_id',id.data).maybeSingle(),
   client.from('hub_player_checkins').select('*').in('entry_id',entries.data.map(e=>e.id)),
   client.from('hub_tournaments').select('rules_version').eq('id',id.data).maybeSingle(),
+  client.rpc('hub_roster_readiness',{tid:id.data}),
  ]);
- if(window.error||checkins.error||tournament.error||!tournament.data)return reply({error:'Check-in unavailable'},503);
- return reply({window:window.data,checkins:checkins.data,rulesVersion:tournament.data.rules_version});
+ if(roster.error||window.error||checkins.error||tournament.error||!tournament.data)return reply({error:'Check-in unavailable'},503);
+ return reply({roster:roster.data,window:window.data,checkins:checkins.data,rulesVersion:tournament.data.rules_version});
 }
 export async function POST(req:NextRequest){
  if(req.headers.get('origin')!==req.nextUrl.origin)return reply({error:'Forbidden'},403);
