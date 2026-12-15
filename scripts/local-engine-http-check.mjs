@@ -3,8 +3,17 @@
 import {createServer} from 'node:http';import {createRequire} from 'node:module';import {readFile} from 'node:fs/promises';import vm from 'node:vm';import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';import {createTestDatabase} from './lib/local-postgres.mjs';import {createTournament} from '../lib/tournament/engine.ts';
 const require=createRequire(import.meta.url),ts=require('typescript'),{NextRequest}=require('next/server');const db=await createTestDatabase();let server;
 try{
+ for(const migration of [
+  '20261022062526_tournament_checkin.sql',
+  '20261022062542_match_confirmations.sql',
+  '20261022104233_auto_admission.sql',
+  '20261215033536_organizer_game_scope.sql',
+  '20261215034041_tournament_assistants.sql',
+  '20261215050852_site_owner_tournament_access.sql',
+ ]) await db.exec(await readFile('supabase/migrations/'+migration,'utf8'));
  await db.exec((await readFile('db/player-match-history-check.sql','utf8')).split('-- MIGRATE_HISTORY')[0]);
  const {rows:[f]}=await db.query('select * from history_fixture');
+ await db.query("insert into hub_internal.organizer_games values($1,'cs2')",[f.foe]);
  await db.query("select set_config('request.jwt.claim.sub',$1,true)",[f.foe]);
  await db.query("select public.hub_ops_action('set_policy',jsonb_build_object('tournament_id',$1::uuid,'body','Isolated concurrency regulation','require_acceptance',false,'bronze','none'))",[f.engine_tid]);
  const config={format:'double',grandFinal:'reset',bestOf:1,groups:[],qualify:2,points:{win:3,draw:1,loss:0}},state=createTournament('cs2',[f.engine_me,f.engine_foe],config);
@@ -12,7 +21,11 @@ try{
  await db.exec(`create function pg_temp.qa_commit(tid uuid,actor uuid,expected integer,rid uuid,command jsonb,state jsonb) returns jsonb language plpgsql as $$ begin return jsonb_build_object('data',public.hub_engine_commit(tid,actor,expected,rid,command,state));exception when others then return jsonb_build_object('error',jsonb_build_object('message',sqlerrm));end $$;`);
  let actor=f.foe,arrivals=0,target=0,release,barrier=Promise.resolve();
  function gate(n){arrivals=0;target=n;barrier=new Promise(resolve=>{release=resolve;});}
- const client={auth:{getUser:async()=>({data:{user:{id:actor}},error:null})},from(table){let fields='*';const filters=[];return {select(value){fields=value;return this},eq(k,v){filters.push([k,v]);return this},async maybeSingle(){const allowed={hub_tournaments:['game','organizer_id'],hub_organizers:['user_id'],hub_engines:['revision','state'],hub_engine_audit:['command','actor_id']};assert.equal(fields,allowed[table].join(','));const allowedFields=['id','user_id','tournament_id','request_id'];for(const [k]of filters)assert.ok(allowedFields.includes(k));const rows=await db.query(`select ${fields} from public.${table} where ${filters.map(([k],i)=>`${k}=$${i+1}`).join(' and ')}`,filters.map(([,v])=>v));return {data:rows.rows[0]||null,error:null};}};}};
+ const client={async rpc(name,{tid}){
+  assert.equal(name,'hub_can_admin_tournament');
+  const {rows:[row]}=await db.query('select hub_internal.can_admin_tournament($1,$2) as allowed',[actor,tid]);
+  return {data:row.allowed,error:null};
+ },auth:{getUser:async()=>({data:{user:{id:actor}},error:null})},from(table){let fields='*';const filters=[];return {select(value){fields=value;return this},eq(k,v){filters.push([k,v]);return this},async maybeSingle(){const allowed={hub_tournaments:['game','organizer_id'],hub_organizers:['user_id'],hub_engines:['revision','state'],hub_engine_audit:['command','actor_id']};assert.equal(fields,allowed[table].join(','));const allowedFields=['id','user_id','tournament_id','request_id'];for(const [k]of filters)assert.ok(allowedFields.includes(k));const rows=await db.query(`select ${fields} from public.${table} where ${filters.map(([k],i)=>`${k}=$${i+1}`).join(' and ')}`,filters.map(([,v])=>v));return {data:rows.rows[0]||null,error:null};}};}};
  const admin={async rpc(name,args){assert.equal(name,'hub_engine_commit');arrivals++;if(arrivals===target)release();await barrier;const {rows:[row]}=await db.query('select pg_temp.qa_commit($1::uuid,$2::uuid,$3::integer,$4::uuid,$5::jsonb,$6::jsonb) body',[args.tid,args.actor,args.expected,args.request_id,JSON.stringify(args.command),JSON.stringify(args.next_state)]);return row.body;}};
  const scope={exports:{},structuredClone,require:name=>name==='@/lib/supabase/server'?{createClient:async()=>client}:name==='@/lib/supabase/admin'?{createAdminClient:()=>admin}:name==='@/lib/request-body'?require('../maintenance/test-support/request-body.cjs'):name==='@/lib/tournament/engine'?engine:name==='@/lib/tournament/fc-groups'?draw:require(name)};
  function compile(path){return ts.transpileModule(require('node:fs').readFileSync(path,'utf8'),{fileName:path,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;}
