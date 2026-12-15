@@ -9,7 +9,7 @@ export default function TournamentOverview({game,data,tournaments,ru,controls}:{
  const ids=new Set(tournaments.map(event=>event.id));
  const open=tournaments.filter(event=>event.status==='open').length;
  const approved=data?.entries.filter(entry=>ids.has(entry.tournament_id)&&entry.status==='approved').length;
- const scheduled=data?.matches.filter(match=>ids.has(match.tournament_id)&&match.status==='scheduled').length;
+ const scheduled=data?.matches?.filter(match=>ids.has(match.tournament_id)&&match.status==='scheduled').length;
 
  return <><section data-game-banner={game==='all'?undefined:game} className={game==='dota2'?styles.dotaHeader:game!=='all'?styles.gameHeader:undefined}>{game!=='all'?<div className={styles.gameBannerTools}>{controls}</div>:null}<section className={styles.overview} aria-label={t('Обзор соревнований','Competition overview')}>
  <div className={styles.gameIdentity}>
