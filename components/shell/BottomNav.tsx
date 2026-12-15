@@ -20,10 +20,12 @@ export default function BottomNav() {
     return (
         <nav aria-label={language === 'ru' ? 'Основная навигация' : 'Main navigation'} className="fixed bottom-0 left-0 z-50 flex h-20 w-full items-center justify-around border-t border-white/10 bg-background/95 px-4 backdrop-blur-none md:hidden">
             {navItems.map((item) => {
+                // On this test branch, load the tournament page as a fresh document.
+                const NavLink = item.href === '/tournaments' ? 'a' : Link;
                 const Icon = item.icon;
                 const isActive = pathname === item.href || (item.href !== '/' && pathname?.startsWith(item.href + '/'));
                 return (
-                    <Link
+                    <NavLink
                         key={item.href}
                         href={item.href}
                         aria-current={pathname === item.href ? 'page' : isActive ? 'location' : undefined}
@@ -32,7 +34,7 @@ export default function BottomNav() {
                     >
                         <Icon className="h-5 w-5" aria-hidden="true" />
                         <span className="text-[10px] font-medium uppercase tracking-tight">{item.label}</span>
-                    </Link>
+                    </NavLink>
                 );
             })}
         </nav>
