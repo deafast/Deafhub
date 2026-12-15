@@ -2,6 +2,16 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 type MapStats={number:number;id:string;winner:'a'|'b';radiant:'a'|'b';duration:number;killsA:number|null;killsB:number|null;mvp:number|null;labels:string[];players:{side:'radiant'|'dire';hero:number|null;heroName?:string;kills:number|null;deaths:number|null;assists:number|null;items:(number|null)[];itemNames?: (string|null)[]}[]};
 type Claim={id:string;number:number;status:'waiting'|'verified'|'review';reason:string;next:string;players:string[];mvp:number|null};
+function inventory(player:MapStats['players'][number],ru:boolean){
+ const items=player.items??[];
+ const partial=items.length<6||items.some(item=>item==null);
+ const names=items.map((item,i)=>item?(player.itemNames?.[i]||'#'+item):null).filter(Boolean);
+ if(!names.length){
+  if(partial)return ru?'Нет данных':'No data';
+  return ru?'Нет предметов':'No items';
+ }
+ return names.join(', ')+(partial?(ru?' · данные неполные':' · incomplete data'):'');
+}
 type Data={maps:MapStats[];captain?:boolean;captainEntry?:string;judge?:boolean;closed?:boolean;bestOf?:number;series?:{status:string;a:number;b:number};claims?:Claim[]};
 const endpoint='/api/dota-match-import';
 const controls='min-h-11 rounded-lg border border-white/20 px-3 text-sm';
@@ -83,7 +93,7 @@ export default function DotaImportedMatch({tournament,match,ru,teamA,teamB,manag
     {map.mvp!==null&&<p className="text-primary">MVP DeafHub: {map.labels[map.mvp]||text('Игрок карты','Map player')}</p>}
     <div className="overflow-x-auto"><table className="w-full text-left text-sm">
      <thead><tr><th scope="col">{text('Игрок','Player')}</th><th scope="col">{text('Сторона','Side')}</th><th scope="col">{text('Герой','Hero')}</th><th scope="col">K/D/A</th><th scope="col">{text('Предметы','Items')}</th></tr></thead>
-     <tbody>{map.players.map((p,i)=><tr key={i}><td>{map.labels[i]||text('Игрок','Player')}</td><td>{p.side==='radiant'?'Radiant':'Dire'}</td><td>{p.heroName??p.hero??'—'}</td><td>{[p.kills,p.deaths,p.assists].map(v=>v??'—').join('/')}</td><td>{p.items.map((item,j)=>item?(p.itemNames?.[j]||'#'+item):null).filter(Boolean).join(', ')||'—'}</td></tr>)}</tbody>
+     <tbody>{map.players.map((p,i)=><tr key={i}><td>{map.labels[i]||text('Игрок','Player')}</td><td>{p.side==='radiant'?'Radiant':'Dire'}</td><td>{p.heroName??p.hero??'—'}</td><td>{[p.kills,p.deaths,p.assists].map(v=>v??'—').join('/')}</td><td>{inventory(p,ru)}</td></tr>)}</tbody>
     </table></div>
    </section>)}
    {data?.claims?.map(c=><div key={c.id} className="flex flex-wrap items-center gap-2 text-sm"><span>{text('Карта','Map')} {c.number} · {c.id} · {c.status==='verified'?text('Состав и итог сверены','Roster and result verified'):c.status==='waiting'?text('Ожидаем статистику','Waiting for statistics'):text('Требуется проверка судьёй','Review required')}</span>
