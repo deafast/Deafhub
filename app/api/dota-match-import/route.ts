@@ -159,21 +159,21 @@ export async function POST(req:NextRequest) {
    if(p.map>ctx.bestOf||p.map!==previous.length+1||previous.some(x=>x.status!=='verified')||tally(previous,ctx.bestOf).status!=='active')return reply({error:'map_order'},409);
    const startsAt=ctx.m.scheduledAt?Date.parse(ctx.m.scheduledAt):NaN;
    if(!Number.isFinite(startsAt))return reply({error:'schedule_first'},409);
-   const src=await db.from('hub_entry_players').select('entry_id,user_id,nickname').in('entry_id',[ctx.a,ctx.b]);
+   const src=await db.from('hub_dota_roster_snapshots').select('entry_id,nickname,steam_id,reserve')
+    .eq('tournament_id',p.tournament).in('entry_id',[ctx.a,ctx.b]);
    if(src.error||!src.data)return reply({error:'unavailable'},503);
-   const steam=await db.from('steam_accounts').select('user_id,steam_id').in('user_id',src.data.map(x=>x.user_id));
-   if(steam.error)return reply({error:'unavailable'},503);
    const labels=new Map<string,string>(), start={a:[] as string[],b:[] as string[]};
+   const reserves={a:new Set<string>(),b:new Set<string>()};
    for(const player of src.data){
-    const value=normalizeDotaAccount(steam.data?.find(x=>x.user_id===player.user_id)?.steam_id);
-    if(!value)return reply({error:'missing_steam'},409);
+    const value=normalizeDotaAccount(player.steam_id),side=player.entry_id===ctx.a?'a':'b';
+    if(!value){if(player.reserve)continue;return reply({error:'missing_steam'},409);}
     labels.set(value,String(player.nickname??'').slice(0,80));
-    start[player.entry_id===ctx.a?'a':'b'].push(value);
+    if(player.reserve)reserves[side].add(value);
+    else start[side].push(value);
    }
    for(const sub of p.replacements){
     const incoming=normalizeDotaAccount(sub.incoming);
-    if(!incoming)return reply({error:'roster_mismatch'},409);
-    labels.set(incoming,'');
+    if(!incoming||!reserves[sub.team].has(incoming))return reply({error:'roster_mismatch'},409);
    }
    const roster=approvedDotaRoster(start,p.replacements);
    if(!roster)return reply({error:'roster_mismatch'},409);

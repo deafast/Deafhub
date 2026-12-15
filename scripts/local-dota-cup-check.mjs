@@ -6,10 +6,11 @@ const db=await createTestDatabase();
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 
 try {
- for(const path of ['20261022062526_tournament_checkin.sql','20261022062542_match_confirmations.sql','20261022104233_auto_admission.sql','20261022105700_require_engine_for_confirmed_results.sql','20261215033536_organizer_game_scope.sql','20261215034041_tournament_assistants.sql','20261215040053_roster_readiness.sql','20261215040136_confirmed_leaderboards.sql','20261215041832_cup_drafts.sql'])
+ for(const path of ['20261022062526_tournament_checkin.sql','20261022062542_match_confirmations.sql','20261022104233_auto_admission.sql','20261022105700_require_engine_for_confirmed_results.sql','20261215033536_organizer_game_scope.sql','20261215034041_tournament_assistants.sql','20261215040053_roster_readiness.sql','20261215040136_confirmed_leaderboards.sql','20261215041832_cup_drafts.sql','20261215042011_dota_reserve_rosters.sql'])
   await db.exec(await readFile('supabase/migrations/'+path,'utf8'));
  const rosters=[Array.from({length:5},(_,i)=>10+i),Array.from({length:5},(_,i)=>20+i)];
- for(const n of [1,2,3,4,...rosters.flat()])await db.query('insert into auth.users(id) values($1)',[id(n)]);
+ for(const n of [1,2,3,4,30,...rosters.flat()])await db.query('insert into auth.users(id) values($1)',[id(n)]);
+ await db.query("insert into public.steam_accounts(steam_id,user_id) values('76561197960265758',$1)",[id(30)]);
  await db.query('insert into hub_internal.site_owners values($1)',[id(1)]);
  for(const [i,roster] of rosters.entries()){
   await db.query("insert into public.hub_teams(id,name,game,captain_id) values($1,$2,'dota2',$3)",[id(100+i),'Fixture '+i,id(roster[0])]);
@@ -43,6 +44,8 @@ try {
  const {rows:entries}=await db.query('select id,team_id from public.hub_entries order by team_id');
  await db.query('select public.hub_set_tournament_assistant($1,$2,true)',[tid,id(4)]);
  await as(4);
+ await db.query('select public.hub_set_dota_reserve($1,$2,true)',[entries[0].id,id(30)]);
+ await assert.rejects(db.query('select public.hub_set_dota_reserve($1,$2,true)',[entries[1].id,id(30)]),{code:'23505'});
  for(const entry of entries)await ops('review_eligibility',{entry_id:entry.id,policy_version:policy.version,approved:true,reason:'Five fixture players checked'});
  await as(2);
  for(const entry of entries) await hub('review_entry',{entry_id:entry.id,status:'approved'});
@@ -76,6 +79,12 @@ try {
  assert.equal((await db.query('select * from public.hub_roster_readiness($1)',[tid])).rows.length,10);
  await check(1,24);
  await commit(0,{type:'launch'},state);
+ await db.exec('reset role');
+ const {rows:[snapshot]}=await db.query('select count(*)::int as all_players,count(*) filter(where reserve)::int as reserves from public.hub_dota_roster_snapshots');
+ assert.deepEqual(snapshot,{all_players:11,reserves:1});
+ await db.exec('set role authenticated');
+ await as(4);
+ await assert.rejects(db.query('select public.hub_set_dota_reserve($1,$2,false)',[entries[0].id,id(30)]),/Roster is locked/);
  const match=state.matches.find(m=>m.status==='ready');
  const a=entries.findIndex(e=>e.id===match.a),b=1-a;
  await as(rosters[a][0]);

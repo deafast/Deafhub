@@ -5,7 +5,7 @@ import TournamentAutoAdmission from './TournamentAutoAdmission';
 import TournamentResults from './TournamentResults';
 type Policy={version:string;body:string;require_acceptance:boolean;bronze:string};
 export type Award={id:string;batch_id:string;entry_id:string;recipient_id:string|null;place:number;game:string;tournament_title:string;team_name:string;nickname:string;avatar_url:string|null;created_at:string;hub_award_batches?:{status:string;revoke_reason:string|null}};
-type Data={assistant?:boolean;userId:string;policy:Policy|null;players:{entry_id:string;user_id:string;nickname:string}[];attestations:{entry_id:string;user_id:string;accepted:boolean;policy_version:string}[];reviews:{entry_id:string;approved:boolean;policy_version:string;reason:string}[];batches:{id:string;status:string;created_at:string;revoke_reason:string|null}[];awards:Award[];audit:{id:number;action:string;created_at:string}[];engineAudit:{revision:number;command:{type:string;match?:string;reason?:string};created_at:string}[]};
+type Data={reserves?:{entry_id:string;user_id:string;nickname:string}[];assistant?:boolean;userId:string;policy:Policy|null;players:{entry_id:string;user_id:string;nickname:string}[];attestations:{entry_id:string;user_id:string;accepted:boolean;policy_version:string}[];reviews:{entry_id:string;approved:boolean;policy_version:string;reason:string}[];batches:{id:string;status:string;created_at:string;revoke_reason:string|null}[];awards:Award[];audit:{id:number;action:string;created_at:string}[];engineAudit:{revision:number;command:{type:string;match?:string;reason?:string};created_at:string}[]};
 const field='mt-2 block w-full rounded-xl border border-white/15 bg-background p-3 text-white';
 const button='rounded-xl bg-primary px-4 py-3 font-bold text-background disabled:opacity-40';
 export function AwardCards({awards,ru}:{awards:Award[];ru:boolean}){
@@ -22,7 +22,7 @@ export function ProfileAwards({ru}:{ru:boolean}){
  async function load(){if(fetching.current)return;fetching.current=true;const abort=new AbortController();request.current=abort;setLoading(true);setError('');try{const r=await fetch('/api/tournament-operations?profile=me',{cache:'no-store',signal:abort.signal});if(abort.signal.aborted)return;if(r.status===401){setAwards(null);setGame('');setPlace('');setQuery('');throw new Error('Sign in required');}const d=await r.json();if(abort.signal.aborted)return;if(!r.ok)throw new Error(d.error);setAwards(d.awards);setError('');}catch(e){if(!abort.signal.aborted)setError(e instanceof Error?e.message:'Unavailable');}finally{fetching.current=false;if(!abort.signal.aborted)setLoading(false);}}
  return <details className="rounded-2xl border border-white/10 bg-popover p-5" onToggle={e=>{if(e.currentTarget.open&&awards===null)void load();}}><summary className="cursor-pointer font-bold">{ru?'Мои награды':'My awards'}</summary>{error?<p role="alert" className="mt-3 text-red-300">{error==='Sign in required'?(ru?'Войдите снова, чтобы посмотреть награды.':'Sign in again to view awards.'):error}</p>:null}<button type="button" disabled={loading} className="mt-3 block text-sm text-primary disabled:opacity-40" onClick={()=>void load()}>{loading?(ru?'Загрузка…':'Loading…'):(ru?'Обновить награды':'Refresh awards')}</button>{awards?.length?<div className="mt-4 grid gap-3 sm:grid-cols-3"><label>{ru?'Турнир или команда':'Tournament or team'}<input type="search" className={field} value={query} onChange={e=>setQuery(e.target.value)}/></label><label>{ru?'Игра':'Game'}<select className={field} value={game} onChange={e=>setGame(e.target.value)}><option value="">{ru?'Все игры':'All games'}</option>{[...new Set(awards.map(a=>a.game))].sort().map(g=><option key={g} value={g}>{g.toUpperCase()}</option>)}</select></label><label>{ru?'Место':'Place'}<select className={field} value={place} onChange={e=>setPlace(e.target.value)}><option value="">{ru?'Все места':'All places'}</option>{[1,2,3].map(n=><option key={n} value={n}>{n}</option>)}</select></label><button type="button" className="text-left text-sm text-primary" onClick={()=>{setQuery('');setGame('');setPlace('');}}>{ru?'Сбросить фильтры':'Reset filters'}</button><p role="status" className="text-sm text-white/60">{ru?'Показано':'Showing'}: {visible.length}/{awards.length}</p></div>:null}<div className="mt-4">{awards?.length?(visible.length?<AwardCards awards={visible} ru={ru}/>:<p role="status">{ru?'По выбранным фильтрам наград нет.':'No awards match these filters.'}</p>):<p className="text-white/60">{awards===null?(loading?(ru?'Загрузка…':'Loading…'):(ru?'Нажмите «Обновить награды» для загрузки.':'Select Refresh awards to load.') ):(ru?'Наград пока нет.':'No awards yet.')}</p>}</div></details>;
 }
-export default function TournamentOperations({id,owner,ru,status,locked,entries,name,onSaved}:{id:string;owner:boolean;ru:boolean;status:string;locked:boolean;entries:{id:string;status:string}[];name:(id:string)=>string;onSaved:()=>Promise<void>}){
+export default function TournamentOperations({id,owner,ru,status,locked,entries,name,onSaved,dota5=false}:{dota5?:boolean;id:string;owner:boolean;ru:boolean;status:string;locked:boolean;entries:{id:string;status:string}[];name:(id:string)=>string;onSaved:()=>Promise<void>}){
  const [data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState(false),[loading,setLoading]=useState(false);
  const fetching=useRef(false);
  const dataGeneration=useRef(0);
@@ -61,6 +61,20 @@ export default function TournamentOperations({id,owner,ru,status,locked,entries,
   <select name="enabled" className={field} aria-label={text('Действие с ролью помощника','Assistant role action')}><option value="yes">{text('Назначить','Assign')}</option><option value="no">{text('Отозвать','Revoke')}</option></select>
   <button className={button} disabled={busy}>{text('Сохранить роль помощника','Save assistant role')}</button>
  </form>:null}
+ {dota5?<section className="space-y-3">
+  <h4 className="font-bold">{text('Запасные Dota 2','Dota 2 reserves')}</h4>
+  {(data.reserves??[]).map(reserve=><p key={reserve.user_id}>{name(reserve.entry_id)} · {reserve.nickname}</p>)}
+  {(owner||data.assistant)&&!locked&&status!=='finished'?<form className="space-y-2" onSubmit={event=>{
+   event.preventDefault();
+   const values=new FormData(event.currentTarget);
+   void save({action:'assign_dota_reserve',entry_id:values.get('entry_id'),subject:values.get('subject'),enabled:values.get('enabled')==='yes'});
+  }}>
+   <label>{text('Команда','Team')}<select name="entry_id" className={field} required><option value="">—</option>{entries.filter(entry=>entry.status!=='rejected').map(entry=><option key={entry.id} value={entry.id}>{name(entry.id)}</option>)}</select></label>
+   <label>{text('ID аккаунта запасного со Steam','Steam-linked reserve account ID')}<input name="subject" required className={field}/></label>
+   <select name="enabled" aria-label={text('Действие с запасным','Reserve action')} className={field}><option value="yes">{text('Добавить','Add')}</option><option value="no">{text('Удалить','Remove')}</option></select>
+   <button className={button} disabled={busy}>{text('Сохранить запасного','Save reserve')}</button>
+  </form>:null}
+ </section>:null}
  <TournamentAutoAdmission id={id} owner={owner} ru={ru} locked={locked||status==='finished'} onSaved={onSaved}/>
  <TournamentResults id={id} owner={owner} ru={ru} locked={locked||status==='finished'} players={data.players} name={name}/>
  <TournamentCheckin id={id} owner={owner} ru={ru} locked={locked||status==='finished'} userId={data.userId} players={data.players} entries={entries} policyVersion={data.policy?.version??null} name={name}/>

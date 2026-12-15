@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import {declaredBodyTooLarge,readBoundedJson} from '@/lib/request-body';
 const uuid=z.string().uuid();
 const schema=z.discriminatedUnion('action',[
+ z.object({action:z.literal('assign_dota_reserve'),entry_id:uuid,subject:uuid,enabled:z.boolean()}),
  z.object({action:z.literal('assign_assistant'),tournament_id:uuid,subject:uuid,enabled:z.boolean()}),
  z.object({action:z.literal('set_policy'),tournament_id:uuid,body:z.string().trim().min(20).max(6000),require_acceptance:z.boolean(),bronze:z.enum(['none','shared_semifinal','lower_final','bronze_match'])}),
  z.object({action:z.literal('attest'),entry_id:uuid,policy_version:uuid,accepted:z.boolean()}),
@@ -80,8 +81,8 @@ export async function GET(req:NextRequest){
  ]);
  if(results.some(r=>r.error))return reply({error:'Tournament operations unavailable'},503);
  const [policy,players,attestations,reviews,batches,awards,audit,engineAudit]=results;
- const staff=await client.rpc('hub_tournament_staff',{tid:tid.data});
- return reply({assistant:staff.data===true,policy:policy.data,players:players.data,attestations:attestations.data,reviews:reviews.data,batches:batches.data,awards:awards.data,audit:audit.data,engineAudit:engineAudit.data,userId:user.id});
+ const [staff,reserves]=await Promise.all([client.rpc('hub_tournament_staff',{tid:tid.data}),client.rpc('hub_dota_reserve_list',{tid:tid.data})]);
+ return reply({assistant:staff.data===true,reserves:reserves.data??[],policy:policy.data,players:players.data,attestations:attestations.data,reviews:reviews.data,batches:batches.data,awards:awards.data,audit:audit.data,engineAudit:engineAudit.data,userId:user.id});
 }
 export async function POST(req:NextRequest){
  if(req.headers.get('origin')!==req.nextUrl.origin)return reply({error:'Forbidden'},403);
@@ -90,7 +91,12 @@ export async function POST(req:NextRequest){
  const {data:{user},error}=await client.auth.getUser();if(error||!user)return reply({error:'Sign in required'},401);
  const body=await readBoundedJson(req,50000);if(body.tooLarge)return reply({error:'Request too large'},413);
  const parsed=schema.safeParse(body.value);if(!parsed.success)return reply({error:'Check all fields'},400);
-  if(parsed.data.action==='assign_assistant'){
+  if(parsed.data.action==='assign_dota_reserve'){
+  const {entry_id,subject,enabled}=parsed.data;
+  const assignment=await client.rpc('hub_set_dota_reserve',{eid:entry_id,subject,enabled});
+  return assignment.error?reply({error:'Reserve assignment unavailable'},assignment.error.code==='42501'?403:400):reply({saved:true});
+ }
+ if(parsed.data.action==='assign_assistant'){
   const {tournament_id,subject,enabled}=parsed.data;
   const assignment=await client.rpc('hub_set_tournament_assistant',{tid:tournament_id,subject,enabled});
   return assignment.error?reply({error:'Assistant assignment unavailable'},assignment.error.code==='42501'?403:400):reply({saved:true});
