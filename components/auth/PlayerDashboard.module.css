@@ -1,101 +1,53 @@
-.profile {
-    --profile-accent: #00f0fc;
-    --profile-text: #eafbff;
-    --profile-muted: #a8b6d0;
-    --profile-line: #74bde324;
-    --line: #183349;
-    position: relative;
-    isolation: isolate;
-    min-height: calc(100svh - 76px);
-    color: var(--profile-text);
-    background: linear-gradient(135deg, #06111b, #050e18 48%, #061523);
-}
 
-/* One borderless cover on desktop; the same artwork fills the mobile page. */
-.backdrop {
-    position: absolute;
-    z-index: -1;
-    inset: 0 0 auto;
-    height: 450px;
-    pointer-events: none;
-    mask-image: linear-gradient(#000 0%, #000 55%, transparent 100%);
-    background: linear-gradient(180deg, #050e1826 0%, #050e1840 42%, #050e18 100%),
-        url('/branding/profile/navy-landscape.webp') center 45% / cover no-repeat;
-}
-
-.inner { max-width: 1640px; margin-inline: auto; padding: 0 clamp(24px, 4vw, 64px) 64px; }
-.profileBanner { display: flex; align-items: flex-end; min-height: 352px; padding: 64px 0 32px; }
-.identity { display: flex; align-items: center; gap: 24px; min-width: 0; }
-.identityDetails { min-width: 0; }
-.nameRow { display: flex; align-items: center; gap: 8px; }
-.nameRow h1 { margin: 0; font-size: clamp(32px, 2.7vw, 42px); line-height: 1.2; font-weight: 750; letter-spacing: -.035em; overflow-wrap: anywhere; }
-.subtitle { margin: 8px 0 0; color: var(--profile-muted); font-size: 16px; }
-.coverAvatar {
-    display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
-    width: 144px; height: 144px; border-radius: 50%; border: 1px solid #65d7f5;
-    background: linear-gradient(145deg, #0a2a40e6, #050f1cf2); color: #c5f7ff;
-    box-shadow: 0 0 0 5px #050e18b3, 0 0 0 6px #0583c359, 0 0 24px #00d9ff24, inset 0 0 22px #0095ff12;
-    font-size: 60px; font-weight: 650;
-}
-.edit { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex-shrink: 0; color: #bacdda; border-radius: 12px; }
-.edit:hover { color: var(--profile-accent); background: #00f0fc0d; }
-.accountStrip { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; margin-top: 8px; }
-.stripProvider { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; font-size: 12px; }
-.stripProvider img, .stripProvider a img { width: 24px; height: 24px; object-fit: contain; opacity: 1; filter: none; }
-.stripProvider a { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-height: 44px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; }
-.stripProvider a:hover { background: #eafbff08; }
-.sidebar { border-bottom: 1px solid var(--profile-line); }
-.profileGrid { min-width: 0; }
-.sidebar nav { display: flex; flex-wrap: wrap; gap: 8px clamp(12px, 2vw, 32px); }
-.sidebar button { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; padding: 14px 8px; border: 0; border-radius: 0; background: transparent; color: var(--profile-muted); cursor: pointer; font-size: 16px; line-height: 1.4; }
-.sidebar button[aria-current] { color: var(--profile-accent); text-shadow: 0 0 12px #00f0fc33; }
-.sidebar button[aria-current]::before { content: ''; position: absolute; right: 8px; bottom: -3px; width: 5px; height: 5px; border-radius: 50%; background: var(--profile-accent); }
-.sidebar button[aria-current]::after { content: ''; position: absolute; bottom: -1px; inset-inline: 8px; height: 2px; border-radius: 2px; background: var(--profile-accent); box-shadow: 0 0 12px #00f0fc80; }
-.sidebar button:not([aria-current]):hover { color: var(--profile-text); }
-.content { padding-top: 44px; }
-.overviewGrid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 48px; }
-.overviewGrid .about h2, .overviewGrid .team h2 { margin: 0 0 24px; font-size: 28px; font-weight: 650; letter-spacing: -.025em; }
-.details { display: flex; flex-wrap: wrap; gap: 24px 64px; margin: 0; }
-.details dt { color: var(--profile-muted); font-size: 14px; }
-.details dd { margin: 10px 0 0; font-size: 18px; overflow-wrap: anywhere; }
-.team { border-left: 1px solid var(--profile-line); padding-left: 36px; }
-.team a { display: flex; align-items: center; gap: 14px; min-height: 48px; color: var(--profile-muted); font-size: 16px; }
-.team a svg:last-child { margin-left: auto; color: var(--profile-accent); }
-.team a:hover { color: var(--profile-text); }
-.edit:focus-visible, .stripProvider:focus-visible, .stripProvider a:focus-visible, .sidebar button:focus-visible, .team a:focus-visible { outline: 2px solid var(--profile-accent); outline-offset: 3px; border-radius: 8px; }
-
-@media (max-width: 900px) {
-    .inner { padding-inline: 24px; }
-    .sidebar nav { justify-content: space-between; gap: 4px; }
-    .sidebar button { gap: 6px; font-size: 13px; }
-    .overviewGrid { gap: 28px; }
-    .team { padding-left: 24px; }
-}
-
-@media (max-width: 767px) {
-    .profile { min-height: calc(100svh - 64px); }
-    .backdrop { mask-image: linear-gradient(#000 0%, #000 75%, transparent 100%); inset: 0; height: auto; background: linear-gradient(180deg, #050e180d 0%, #050e1859 45%, #050e18e6 100%), url('/branding/profile/navy-landscape.webp') 60% top / auto 100% no-repeat; }
-    .inner { padding: 0 20px 32px; }
-    .profileBanner { min-height: 264px; padding: 64px 0 26px; }
-    .identity { gap: 16px; width: 100%; }
-    .coverAvatar { width: 96px; height: 96px; font-size: 42px; }
-    .nameRow { gap: 2px; }
-    .nameRow h1 { font-size: 30px; }
-    .subtitle { margin-top: 5px; font-size: 13px; }
-    .sidebar nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 4px; padding: 4px 0 12px; }
-    .sidebar button { flex-direction: column; gap: 8px; min-height: 64px; padding: 8px 2px; font-size: 12px; }
-    .sidebar button[aria-current]::after { bottom: 0; inset-inline: calc(50% - 12px); }
-    .sidebar button[aria-current]::before { right: calc(50% - 14px); bottom: -1px; }
-    .content { padding-top: 24px; }
-    .overviewGrid { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-    .overviewGrid .about h2, .overviewGrid .team h2 { margin-bottom: 18px; font-size: 20px; }
-    .details { gap: 20px 40px; }
-    .team { border-left: 0; border-top: 1px solid var(--profile-line); padding: 24px 0 0; }
-}
-
-@media (max-width: 360px) {
-    .inner { padding-inline: 16px; }
-    .identity { gap: 12px; }
-    .coverAvatar { width: 68px; height: 68px; font-size: 30px; }
-    .nameRow h1 { font-size: 25px; }
+.profile{background:#0b1220;color:#f1f5f9;min-height:90svh;padding:20px 4vw 64px;font:15px/1.5 var(--font-geist-sans),Arial,sans-serif;overflow-wrap:anywhere;--primary:#39d6c1;--popover:#152238}
+.inner{max-width:1840px;margin:auto}
+.inner nav,.roles,.roster,.accountStrip,.identity small,.grid h2,.roles span{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.inner nav{margin-bottom:16px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.05fr) minmax(0,1fr);gap:clamp(16px,1.3vw,26px);align-items:start}
+.center,.right,.identity,.right>section,.center>section{display:grid;gap:16px;min-width:0;grid-template-columns:100%}
+.grid section,.right>details,.center>div[role=alert]{padding:clamp(16px,1.35vw,26px);border:1px solid #ffffff20;background:#152238;border-radius:16px}
+.grid h1{font-size:26px;font-weight:750}
+.grid h2{font-size:17px;font-weight:650}
+.grid small,.grid p{color:#a6b4c7;font-size:14px;display:block}
+.identity{text-align:center}
+.identity small,.roles,.accountStrip{justify-content:center}
+.identity small svg{display:inline}
+.avatar,.roster span{display:grid;place-items:center;aspect-ratio:1;border-radius:50%;background:#213652;color:#39d6c1;font-weight:700}
+.avatar{margin:8px auto;width:clamp(108px,9vw,158px);border:4px solid #39d6c1;font-size:60px}
+.roles,.numbers>div,.games,.right section>button{padding:12px;border-radius:12px;background:#ffffff09;border:1px solid #ffffff14}
+.roster{margin-top:10px;gap:6px}
+.roster span{width:36px;border:1px solid #a6b4c7}
+.inner nav button,.identity>a,.identity>button,.center section>a,.games button,.right section>:is(a,button),.stripProvider,.stripProvider a{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 12px;border-radius:10px;background:#ffffff0b;border:1px solid #ffffff19;font-weight:600;cursor:pointer}
+.inner nav button[aria-current],.games button[aria-pressed=true]{color:#39d6c1;border-color:#39d6c1}
+.stripProvider,.stripProvider a{width:44px;padding:6px}
+.stripProvider a{padding:0;background:none;border:none}
+.grid .action{background:linear-gradient(110deg,#133546,#152238);border-color:#39d6c1}
+.center .action>a{background:#39d6c1;color:#0b1220;justify-self:start;padding-inline:24px}
+.center section>a,.right section>button,.games summary{justify-content:space-between;text-align:left}
+.numbers{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:10px}
+.numbers strong,.ring b{font-size:23px}
+.numbers .ring{grid-row:span 2;display:grid;place-items:center;aspect-ratio:1;width:min(100%,165px);align-self:center;justify-self:center;border-radius:50%;padding:9px}
+.ring b{display:grid;place-content:center;text-align:center;background:#152238;width:100%;height:100%;border-radius:50%;color:#39d6c1}
+.grid summary{min-height:44px;cursor:pointer}
+.games summary{display:flex;align-items:center}
+.games button{width:100%;margin-block:6px}
+.right details>div{grid-template-columns:1fr}
+.profile :is(button,a,summary){touch-action:manipulation;transition:background-color 150ms}
+.profile :is(button,a,summary):active{background-color:#39d6c132}
+@media(prefers-reduced-motion:reduce){.profile :is(button,a,summary){transition:none}}
+@media(max-width:1099px){
+.profile{padding:14px}
+.inner{max-width:720px}
+.grid{grid-template-columns:100%;gap:14px}
+.identity{grid-template-columns:70px minmax(0,1fr);gap:8px;text-align:left;align-items:center}
+.avatar{grid-row:span 2;width:64px;font-size:30px;margin:0}
+.identity h1{font-size:21px}
+.identity>:nth-child(n+4){grid-column:1/-1}
+.identity small{font-size:13px}
+.identity h2{font-size:14px}
+.numbers{grid-template-columns:1fr 1fr}
+.numbers .ring{grid-column:1/-1;width:110px}
+.stats .games{order:-1}
+.inner nav{gap:6px}
+.inner nav button{font-size:14px;padding-inline:10px}
 }

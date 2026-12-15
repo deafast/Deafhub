@@ -1,4 +1,4 @@
-.surface{--line:var(--border);max-width:1160px;margin:auto;padding:24px 24px 40px;color:var(--foreground);font-family:var(--font-geist-sans),Arial,Helvetica,sans-serif;font-size:13px}
+.surface{--line:var(--border);max-width:2000px;margin:auto;padding:24px 24px 40px;color:var(--foreground);font-family:var(--font-geist-sans),Arial,Helvetica,sans-serif;font-size:13px}
 .kicker{font-size:10px;font-weight:600;letter-spacing:.16em;color:#81b9c6;text-transform:uppercase;margin:0 0 12px}
 .catalog>div>h1{font-size:25px;font-weight:700;letter-spacing:-.025em}.catalog>div>:not(:last-child){margin-bottom:16px}
 .catalog [role="group"]{gap:6px}.catalog [role="group"]>button{min-height:36px;padding:7px 16px;border-radius:999px;font-size:12px}
@@ -33,7 +33,7 @@
 /* Dota artwork belongs to the page background, not a separate banner card. */
 .surface:has([data-game-banner=dota2]){max-width:none;min-height:calc(100vh - 64px);isolation:isolate;position:relative;background-color:#180d18;background-image:linear-gradient(#180d1830,#180d1830),url('/branding/tournaments/dota2-fire-texture-v1.webp');background-position:center,center 240px;background-size:auto,100% auto;background-repeat:no-repeat,repeat-y}
 .surface:has([data-game-banner=dota2])::before{content:'';position:absolute;inset:0 0 auto;height:clamp(340px,33.3vw,900px);z-index:-1;pointer-events:none;background:linear-gradient(180deg,#080e1670,transparent 45%),url('/branding/tournaments/dota2-deafhub-header-approved.png') center top / cover no-repeat;mask-image:linear-gradient(180deg,#000 0%,#000 52%,transparent 100%)}
-.surface:has([data-game-banner=dota2])>.kicker,.surface:has([data-game-banner=dota2])>.catalog{max-width:1112px;margin-left:auto;margin-right:auto}
+.surface:has([data-game-banner=dota2])>.kicker,.surface:has([data-game-banner=dota2])>.catalog{max-width:min(92vw, 1920px);margin-left:auto;margin-right:auto}
 .dotaHeader{border:0;background:transparent;box-shadow:none}
 .gameBannerTools{display:flex;justify-content:flex-end;align-items:center;gap:12px;flex-wrap:wrap;padding:0;background:transparent}
 .gameBannerTools [role=group]{gap:5px}.gameBannerTools [role=group]>button{min-height:36px!important;padding:6px 13px!important;font-size:11px!important;border-radius:6px!important;background:#101923e8}.gameBannerTools [role=group]>button[aria-pressed=true]{background:var(--primary)}
@@ -53,7 +53,7 @@
 .surface:has([data-game-banner=fc]){--game-base:#071622;--game-panel:#0b293bed;--game-line:#418cad80;--game-tint:#03132130;--game-glow:#94edff;--game-hero:url('/branding/tournaments/approved-cs2-fc27/fc27-hero.webp');--game-atmosphere:url('/branding/tournaments/approved-cs2-fc27/fc27-atmosphere.webp')}
 .surface:has([data-game-banner=cs2]),.surface:has([data-game-banner=fc]){max-width:none;min-height:calc(100vh - 64px);isolation:isolate;position:relative;overflow:clip;background-color:var(--game-base);background-image:linear-gradient(var(--game-tint),var(--game-tint)),var(--game-atmosphere);background-position:center,center 240px;background-size:auto,100% auto;background-repeat:no-repeat,repeat-y}
 .surface:has([data-game-banner=cs2])::before,.surface:has([data-game-banner=fc])::before{content:'';position:absolute;inset:0 0 auto;height:clamp(340px,33.3vw,900px);z-index:-1;pointer-events:none;background:linear-gradient(180deg,#05090c60,transparent 45%),var(--game-hero) center top / cover no-repeat;mask-image:linear-gradient(180deg,#000 0%,#000 52%,transparent 100%)}
-.surface:has([data-game-banner=cs2])>.kicker,.surface:has([data-game-banner=cs2])>.catalog,.surface:has([data-game-banner=fc])>.kicker,.surface:has([data-game-banner=fc])>.catalog{max-width:1112px;margin-left:auto;margin-right:auto}
+.surface:has([data-game-banner=cs2])>.kicker,.surface:has([data-game-banner=cs2])>.catalog,.surface:has([data-game-banner=fc])>.kicker,.surface:has([data-game-banner=fc])>.catalog{max-width:min(92vw, 1920px);margin-left:auto;margin-right:auto}
 .gameHeader{border:0;background:transparent;box-shadow:none}.gameHeader .overview{margin-top:clamp(120px,19vw,290px);border:1px solid var(--game-line);background:var(--game-panel)}
 .surface:has([data-game-banner=cs2]) .eventTable,.surface:has([data-game-banner=cs2]) [data-tournament-card],.surface:has([data-game-banner=fc]) .eventTable,.surface:has([data-game-banner=fc]) [data-tournament-card]{background:var(--game-panel);border-color:var(--game-line)}
 .surface:has([data-game-banner=cs2]) .eventTable tbody tr:nth-child(even),.surface:has([data-game-banner=fc]) .eventTable tbody tr:nth-child(even){background:#ffffff05}
@@ -93,4 +93,11 @@
 @media(max-width:600px){
  .surface:has([data-game-banner=dota2])::after{background-size:220px 420px,280px 540px,340px 650px,400px 720px,100% 100%}
  .surface:has([data-game-banner=cs2])::after,.surface:has([data-game-banner=fc])::after{background-size:280px 540px,400px 720px,100% 100%}
+}
+
+.catalog, .catalog article, .catalog details { min-width:0; overflow-wrap:anywhere }
+.catalog p { max-width:76ch }
+@media(max-width:767px){
+ .catalog :is(button,summary,input,select):not([type=checkbox]) { min-height:44px }
+ .catalog [role="group"]>button {min-height:44px}
 }
