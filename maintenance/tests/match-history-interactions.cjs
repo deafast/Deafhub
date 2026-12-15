@@ -30,7 +30,7 @@ for(const ru of [true,false])test(`history clears cached matches and pagination 
  await act(async()=>tree.unmount());
 });
 test('retry after next-page failure keeps previous matches and requests the failed cursor',async()=>{
- const urls=[];const responses=[ok([match('m1')],'next/A'),{ok:false,status:503},ok([match('m1'),match('m2')])];
+ const urls=[];const responses=[ok([match('m1')],'next/A'),{ok:false,status:503},ok([match('m1'),match('m2'),match('m2')])];
  const Component=component(async url=>{urls.push(url);return responses.shift();});let tree;
  await act(async()=>{tree=create(React.createElement(Component));});
  await act(async()=>{await button(tree,'Загрузить ещё').props.onClick();});
