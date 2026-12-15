@@ -54,8 +54,12 @@
 .lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
 .games{padding:0;background:none;border:none}
 .games button{justify-content:flex-start}
-.games .toggle,.mobileMetrics,.latest,.identity>.walletToggle,.walletNote{display:none}
-.closed,.open{max-height:204px;overflow:auto}
+.mobileMetrics,.latest,.identity>.walletToggle,.walletNote{display:none}
+.games .closed,.lower:empty{display:none}
+.games .toggle{display:flex}
+.games button svg:last-child{margin-left:auto}
+.games button[aria-pressed=true] svg:last-child,.games button[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.chart:only-child{grid-column:1/-1}
 .chart{padding:12px;background:#ffffff06;border:1px solid #ffffff18;border-radius:10px;font-size:13px}
 .chart svg{width:100%;margin:12px auto}
 .right section>button span:nth-child(2){flex:1}

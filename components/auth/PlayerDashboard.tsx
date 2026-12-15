@@ -32,7 +32,8 @@ function usePrivateData<T>(path:string){
  },[path,attempt]);
  return {value,failed,reload:()=>{setFailed(false);retry(n=>n+1)}};
 }
-export default function PlayerDashboard({profile,googleConnected,steamId,organizer=false,siteOwner=false,games=[]}:Props){
+export default function PlayerDashboard({profile,googleConnected,steamId,organizer=false,siteOwner=false,games:links=[]}:Props){
+ const games=Array.from(new Map(links.filter(g=>g.id.trim()&&g.name.trim()).map(g=>[g.id,g])).values());
  const ru=useLanguageStore(s=>s.language==='ru');
  const t=(r:string,e:string)=>ru?r:e;
  const [active,setActive]=useState<'overview'|'history'|'organization'>('overview');
@@ -113,12 +114,14 @@ export default function PlayerDashboard({profile,googleConnected,steamId,organiz
  <div className={styles.ring} style={{background:'conic-gradient(#39D6C1 '+percent+'%,#31405a 0)'}}><b>{percent}%<small>{t('побед','wins')}</small></b></div>
  {[[t('Матчи','Matches'),stats.matches],[t('Победы','Wins'),stats.wins],[t('Поражения','Losses'),stats.matches-stats.wins-stats.draws],[t('Ничьи','Draws'),stats.draws]].map(([label,n])=><div key={label}><small>{label}</small><strong>{n}</strong></div>)}
  </div>:stats?<p>{t('Пока нет сыгранных матчей','No games played yet')}</p>:null}
- </div><div className={styles.lower}><div className={styles.games}><button className={styles.toggle} aria-expanded={expanded} onClick={()=>expand(!expanded)}><Gamepad2 size={21}/>{t('Мои игры','My games')}<b>{games.length}</b><ChevronDown size={18}/></button><div className={expanded?styles.open:styles.closed}>
- {!games.length?<p>{t('Нет подтверждённых привязок игр','No verified game links')}</p>:games.map(g=><button key={g.id} aria-pressed={game===g.id} onClick={()=>select(g.id)}>{gameIcon(g.id)}{g.name}</button>)}
+ </div><div className={styles.lower}>{games.length>0&&<div className={styles.games}>
+ {games.length>1&&<button className={styles.toggle} aria-expanded={expanded} onClick={()=>expand(!expanded)}><Gamepad2 size={21}/>{t('Мои игры','My games')}<b>{games.length}</b><ChevronDown size={18}/></button>}
+ <div className={games.length===1||expanded?styles.open:styles.closed}>
+ {games.map(g=><button key={g.id} aria-pressed={game===g.id} onClick={()=>select(game===g.id?'':g.id)}>{gameIcon(g.id)}{g.name}<ChevronDown size={16}/></button>)}
  {selected&&<div>{game==='cs2'?<><p>Premier · {selected.verifiedPremier||t('Нет данных','Unavailable')}</p><p>FACEIT · {selected.verifiedFaceit||t('Нет данных','Unavailable')}</p></>:<p>{selected.verifiedRank||t('Ранг недоступен','Rank unavailable')}</p>}
  {count!==undefined&&<p>DEAF|HUB · {t('Матчей','Matches')}: {count}{history.value?.nextCursor?'+':''}</p>}
  <button onClick={()=>setActive('history')}>{t('История матчей','Match history')}</button></div>}
- </div></div>
+ </div></div>}
  {series.length>1&&<div className={styles.chart}><small>{t('Подтверждённые матчи · накопительно','Confirmed matches · cumulative')}</small>
  <svg viewBox="0 0 260 110" role="img" aria-label={t('Число подтверждённых матчей по играм','Confirmed matches by game')}>
  {[20,45,70,95].map(y=><path key={y} d={'M0 '+y+' H260'} stroke="#ffffff1f"/>)}
