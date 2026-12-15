@@ -6,6 +6,7 @@ type Readiness={entry_id:string;user_id:string;nickname:string;steam_linked:bool
 type Props={id:string;owner:boolean;ru:boolean;locked:boolean;userId:string;players:{entry_id:string;user_id:string;nickname:string}[];entries:{id:string;status:string}[];policyVersion:string|null;name:(id:string)=>string};
 const field='mt-2 block min-h-11 w-full min-w-0 max-w-full rounded-xl border border-white/15 bg-background p-3 text-white';
 const button='min-h-11 rounded-xl bg-primary px-4 py-3 font-bold text-background disabled:opacity-40';
+const maxTimerDelay=2_147_483_647;
 const errors:Record<string,[string,string]>={
  'Organizer required':['Действие доступно организатору.','Organizer access required.'],
  'Check-in is locked after launch':['После запуска готовность зафиксирована.','Check-in is locked after launch.'],
@@ -31,6 +32,22 @@ export default function TournamentCheckin({id,owner,ru,locked,userId,players,ent
  async function save(payload:Record<string,unknown>){if(saving.current)return;saving.current=true;const generation=lifecycle.current,session=sessionGeneration.current,current=()=>generation===lifecycle.current&&session===sessionGeneration.current;setBusy(true);setError('');setNotice(false);try{const r=await fetch('/api/tournament-checkin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!current())return;if(r.status===401)throw new Error('Sign in required');const d=await r.json();if(!current())return;if(!r.ok)throw new Error(d.error);if(await load()&&current())setNotice(true);}catch(e){if(current())fail(e);}finally{if(generation===lifecycle.current){saving.current=false;setBusy(false);}}}
  function configure(e:FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const enabled=f.get('enabled')==='on';try{void save({action:'configure',tournament_id:id,enabled,opens_at:enabled?new Date(String(f.get('opens_at'))+'Z').toISOString():null,closes_at:enabled?new Date(String(f.get('closes_at'))+'Z').toISOString():null,reason:f.get('reason')});}catch{setNotice(false);setError('Invalid check-in window');}}
  const w=data?.window;
+ const [now,setNow]=useState(Date.now);
+ const opensAt=Date.parse(w?.opens_at??'');
+ const closesAt=Date.parse(w?.closes_at??'');
+ useEffect(()=>{
+  if(!w?.enabled||locked)return;
+  let timer:ReturnType<typeof setTimeout>;
+  function updateClock(){
+   const time=Date.now();
+   setNow(time);
+   const next=[opensAt,closesAt].find(boundary=>boundary>time);
+   if(next!==undefined)timer=setTimeout(updateClock,Math.min(next-time,maxTimerDelay));
+  }
+  updateClock();
+  return()=>clearTimeout(timer);
+ },[w?.enabled,locked,opensAt,closesAt]);
+ const isOpen=now>=opensAt&&now<closesAt;
  const current=(c:Checkin)=>c.ready&&c.window_version===w?.version&&c.policy_version===policyVersion&&c.rules_version===data?.rulesVersion;
  const dates=(v:string|null)=>v?new Intl.DateTimeFormat(ru?'ru-RU':'en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'}).format(new Date(v))+' UTC':'—';
  return <section className="space-y-4 rounded-2xl border border-white/10 p-4"><h4 className="font-bold">{text('Готовность к турниру · Check-in','Tournament check-in')}</h4>
@@ -59,6 +76,28 @@ export default function TournamentCheckin({id,owner,ru,locked,userId,players,ent
    </li>)}</ul>
   </section>;
  })}
- {w?.enabled?entries.filter(e=>e.status==='approved').map(e=>{const roster=players.filter(p=>p.entry_id===e.id),mine=roster.find(p=>p.user_id===userId),ready=data!.checkins.filter(c=>c.entry_id===e.id&&current(c));return owner||mine?<div key={e.id} className="space-y-3 border-t border-white/10 pt-3"><p className="font-bold">{name(e.id)}</p>{owner?<p>{text('Готовы','Checked in')}: {ready.length}/{roster.length}</p>:null}{mine?<><p>{ready.some(c=>c.user_id===userId)?text('Вы подтвердили готовность.','You are checked in.'):text('Ваша готовность не подтверждена.','You have not checked in.')}</p>{!locked?<div className="flex flex-wrap gap-3"><button disabled={busy} className={button} onClick={()=>void save({action:'check_in',entry_id:e.id,window_version:w.version,ready:true})}>{text('Я готов к турниру','Check in')}</button><button disabled={busy} className="min-h-11 rounded-xl border border-white/15 px-4 py-3 disabled:opacity-40" onClick={()=>void save({action:'check_in',entry_id:e.id,window_version:w.version,ready:false})}>{text('Отменить готовность','Withdraw check-in')}</button></div>:null}</>:null}</div>:null;}):null}
+ {w?.enabled?entries.filter(entry=>entry.status==='approved').map(entry=>{
+  const roster=players.filter(player=>player.entry_id===entry.id);
+  const mine=roster.some(player=>player.user_id===userId);
+  const ready=data!.checkins.filter(checkin=>checkin.entry_id===entry.id&&current(checkin));
+  if(!owner&&!mine)return null;
+  const checkedIn=ready.some(checkin=>checkin.user_id===userId);
+  return <div key={entry.id} className="space-y-3 border-t border-white/10 pt-3">
+   <p className="font-bold">{name(entry.id)}</p>
+   {owner?<p>{text('Готовы','Checked in')}: {ready.length}/{roster.length}</p>:null}
+   {mine?<div className="space-y-3">
+    <div role="status" className="space-y-1">
+     <p>{checkedIn?text('Вы подтвердили готовность.','You are checked in.'):text('Ваша готовность не подтверждена.','You have not checked in.')}</p>
+     {!locked&&!isOpen?<p className="text-sm text-white/70">{now<opensAt?text('Check-in ещё не открыт.','Check-in has not opened yet.'):text('Окно check-in закрыто.','The check-in window is closed.')}</p>:null}
+     {!locked&&isOpen&&!checkedIn?<p>{text('Подтвердите готовность до окончания check-in.','Check in before the window closes.')}</p>:null}
+    </div>
+    {!locked&&isOpen?<div className="flex flex-wrap gap-3">
+     <button disabled={busy} className={checkedIn?'min-h-11 rounded-xl border border-white/15 px-4 py-3 disabled:opacity-40':button} onClick={()=>void save({action:'check_in',entry_id:entry.id,window_version:w.version,ready:!checkedIn})}>
+      {checkedIn?text('Отменить готовность','Withdraw check-in'):text('Я готов к турниру','Check in')}
+     </button>
+    </div>:null}
+   </div>:null}
+  </div>;
+ }):null}
  </section>;
 }
