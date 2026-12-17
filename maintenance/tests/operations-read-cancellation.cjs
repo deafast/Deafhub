@@ -46,3 +46,16 @@ for(const ru of [true,false])test(`operations ignores an actual AbortError while
  assert.equal(f.view.root.findAll(node=>node.props.role==='alert').length,0,'a cancelled GET became a visible save failure');
  await act(async()=>f.view.unmount());
 });
+for(const ru of [true,false])test(`operations distinguishes unavailable awards from empty results RU=${ru}`,async t=>{
+ let requests=0;
+ const f=await mount(ru,async()=>++requests===1?Response.json({error:'Service unavailable'},{status:503}):Response.json(data));
+ t.after(()=>act(async()=>f.view.unmount()));
+ await act(async()=>f.refresh());
+ const empty=ru?'Награды ещё не выдавались.':'No awards issued yet.';
+ assert.equal(f.view.root.findByProps({role:'alert'}).children.join(''),ru?'Не удалось загрузить условия и награды.':'Could not load rules and awards.');
+ assert.ok(!JSON.stringify(f.view.toJSON()).includes(empty));
+ await act(async()=>f.view.root.findAllByType('button').find(n=>n.children.join('')===(ru?'Повторить':'Retry')).props.onClick());
+ assert.equal(requests,2);
+ assert.equal(f.view.root.findAllByProps({role:'alert'}).length,0);
+ assert.ok(JSON.stringify(f.view.toJSON()).includes(empty));
+});
