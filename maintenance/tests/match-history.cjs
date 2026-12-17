@@ -1,5 +1,6 @@
 const {readFileSync}=require('node:fs');const {resolve}=require('node:path');const vm=require('node:vm');const ts=require('typescript');const test=require('node:test');const assert=require('node:assert/strict');
-function load(file,imports={}){const out=ts.transpileModule(readFileSync(resolve(__dirname,'../..',file),'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;const scope={exports:{},URL,Buffer,Response,require:name=>name==='./MatchResultRow'?require('../test-support/match-result-row.cjs'):name==='@/lib/request-body'?require('../test-support/request-body.cjs'):imports[name]||require(name)};vm.runInNewContext(out,scope);return scope.exports;}
+function load(file,imports={}){const out=ts.transpileModule(readFileSync(resolve(__dirname,'../..',file),'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;const scope={exports:{},URL,Buffer,Response,require:name=>name==='./MatchResultRow'?require('../test-support/match-result-row.cjs'):name==='@/lib/request-body'?require('../test-support/request-body.cjs'):imports[name]||(name==='@/lib/retired-dota-test'?retired:name==='@/lib/retired-dota-test-stats'?retiredStats:require(name))};vm.runInNewContext(out,scope);return scope.exports;}
+const retired=load('lib/retired-dota-test.ts'), retiredStats=load('lib/retired-dota-test-stats.ts');
 const cursor=load('lib/match-history-cursor.ts'),helpers=load('lib/match-history.ts');
 const value={at:'2026-10-21T12:30:00.123456+00:00',key:'engine:00000000-0000-4000-8000-000000000001:U1.0'};
 test('history cursor preserves PostgreSQL microseconds and exact tied-date key',()=>{assert.equal(JSON.stringify(cursor.readHistoryCursor(cursor.writeHistoryCursor(value))),JSON.stringify(value));assert.equal(cursor.readHistoryCursor(null),null);});
@@ -30,4 +31,45 @@ for(const ru of [true,false])test(`history dates identify UTC and stay stable ac
    assert.ok(labels[0].endsWith('18:30:00 UTC'));
   }
  }finally{if(before===undefined)delete process.env.TZ;else process.env.TZ=before;}
+});
+
+test('retired Dota test results are hidden while a same-title event in another game remains',async()=>{
+ user={id:'me'};
+ rows=[
+  {...item,game:'dota2',tournament_title:retired.retiredDotaTestTitle,sort_at:value.at,sort_key:'qa'},
+  {...item,game:'cs2',tournament_title:retired.retiredDotaTestTitle,sort_at:value.at,sort_key:'cs2'},
+ ];
+ const body=await (await route.GET(req(''))).json();
+ assert.equal(body.items.length,1);
+ assert.equal(body.items[0].game,'cs2');
+ rows=[];
+});
+test('retired result subtraction follows roster snapshots and finished status',()=>{
+ const summary=retiredStats.retiredTestStats([
+  {entry_a:'me',entry_b:'opponent',status:'finished',score_a:1,score_b:0},
+  {entry_a:'me',entry_b:'opponent',status:'scheduled',score_a:null,score_b:null},
+  {entry_a:'someone',entry_b:'opponent',status:'finished',score_a:1,score_b:0},
+ ],[{state:{matches:[{a:'opponent',b:'me',status:'finished',winner:'opponent'}]}}],['me']);
+ assert.deepEqual(JSON.parse(JSON.stringify(summary)),{matches:2,wins:1,draws:0});
+});
+test('hub excludes retired tournament rows and subtracts only its results from totals',async()=>{
+ const qa=tournaments[0].id,real=tournaments[1].id;
+ const events=[{id:qa,game:'dota2',title:retired.retiredDotaTestTitle},{id:real,game:'dota2',title:'Real cup'}];
+ const matches=[qa,real].map((tournament_id,i)=>({id:String(i),tournament_id,status:'finished',entry_a:'me',entry_b:'other',score_a:1,score_b:0}));
+ const source={hub_tournaments:events,hub_matches:matches,hub_entry_players:[{user_id:'me',entry_id:'me'}]};
+ function from(table){
+  let rows=source[table]??[];
+  const q={select:()=>q,order:()=>q,eq:(key,v)=>(rows=rows.filter(r=>r[key]===v),q),in:(key,vs)=>(rows=rows.filter(r=>vs.includes(r[key])),q),limit:()=>q,range:(a,b)=>(rows=rows.slice(a,b+1),q),
+   maybeSingle:async()=>({data:table==='hub_all_player_stats'?{matches:2,wins:2,draws:0}:null,error:null}),
+   then:(resolve,reject)=>Promise.resolve({data:rows,error:null}).then(resolve,reject)};
+  return q;
+ }
+ const api=load('app/api/hub/route.ts',{'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)}},'@/lib/supabase/server':{createClient:async()=>({auth:client.auth,from})}});
+ user={id:'me'};
+ const response=await api.GET();
+ assert.equal(response.status,200);
+ const data=await response.json();
+ assert.deepEqual(data.matches.map(m=>m.tournament_id),[real]);
+ assert.deepEqual(data.tournaments.map(t=>t.id),[real]);
+ assert.deepEqual(data.stats,{matches:1,wins:1,draws:0});
 });

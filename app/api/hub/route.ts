@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { retiredDotaTestTitle } from '@/lib/retired-dota-test';
+import { retiredTestStats } from '@/lib/retired-dota-test-stats';
 import { createClient } from '@/lib/supabase/server';
 import {declaredBodyTooLarge,readBoundedJson} from '@/lib/request-body';
 import type { State } from '@/lib/tournament/engine';
@@ -72,9 +74,32 @@ export async function GET(request:NextRequest) {
   client.from('steam_accounts').select('steam_id').eq('user_id',user.id).maybeSingle(),
   (selected?enginesQuery.eq('tournament_id',selected):enginesQuery).limit(500),
   client.from('hub_all_player_stats').select('matches,wins,draws').eq('user_id',user.id).maybeSingle(),
+  client.from('hub_tournaments').select('id').eq('game','dota2').eq('title',retiredDotaTestTitle),
  ]);
  if(results.some(r=>r.error)) return NextResponse.json({error:'Competition setup is not complete'},{status:503,headers});
- const [teams,members,tournaments,entries,matches,invites,ownEntries,organizer,steam,engines,stats]=results;
+ const [teams,members,tournaments,entries,matches,invites,ownEntries,organizer,steam,engines,stats,retired]=results;
+ const retiredIds=new Set((retired.data??[]).map(t=>t.id));
+ const isVisible=(id:string)=>!retiredIds.has(id);
+ const ownEntryIds=(ownEntries.data??[]).map(e=>e.entry_id);
+ const playerStats=stats.data??{matches:0,wins:0,draws:0};
+ if(retiredIds.size&&playerStats.matches>0){
+  const retiredMatches:Pick<HubData['matches'][number],'entry_a'|'entry_b'|'score_a'|'score_b'|'status'>[]=[];
+  const ids=[...retiredIds];
+  const retiredEngines=await client.from('hub_engines').select('state').in('tournament_id',ids);
+  if(retiredEngines.error)return NextResponse.json({error:'Competition setup is not complete'},{status:503,headers});
+  for(let offset=0;;){
+   const page=await client.from('hub_matches').select('entry_a,entry_b,score_a,score_b,status')
+    .in('tournament_id',ids).eq('status','finished').order('id').range(offset,offset+199);
+   if(page.error||!page.data)return NextResponse.json({error:'Competition setup is not complete'},{status:503,headers});
+   if(!page.data.length)break;
+   retiredMatches.push(...page.data);
+   offset+=page.data.length;
+  }
+  const excluded=retiredTestStats(retiredMatches,retiredEngines.data??[],ownEntryIds);
+  playerStats.matches=Math.max(0,playerStats.matches-excluded.matches);
+  playerStats.wins=Math.max(0,playerStats.wins-excluded.wins);
+  playerStats.draws=Math.max(0,playerStats.draws-excluded.draws);
+ }
  let teamRows=teams.data||[];
  if(!selected){
   const visibleIds=new Set(teamRows.map(team=>team.id));
@@ -85,8 +110,9 @@ export async function GET(request:NextRequest) {
    teamRows=[...teamRows,...ownTeams.data];
   }
  }
- const engineMatches=(engines.data||[]).flatMap(e=>(e.state as State).matches.filter(m=>m.a&&m.b&&['ready','finished'].includes(m.status)).map(m=>({id:`${e.tournament_id}/${m.id}`,tournament_id:e.tournament_id,entry_a:m.a!,entry_b:m.b!,starts_at:tournaments.data?.find(t=>t.id===e.tournament_id)?.starts_at,score_a:m.result?.kind==='played'?m.result.a:null,score_b:m.result?.kind==='played'?m.result.b:null,status:m.status==='ready'?'scheduled':'finished',engine_match:m.id,scheduled_at:m.scheduledAt??null,result_kind:m.result?.kind||null,penalties:m.result?.kind==='played'?m.result.penalties??null:null})));
- return NextResponse.json({engines:engines.data||[],engineIds:engines.data?.map(e=>e.tournament_id)||[],userId:user.id,teams:teamRows,members:members.data,tournaments:tournaments.data,entries:entries.data,matches:[...(matches.data||[]),...engineMatches],invites:invites.data,ownEntryIds:ownEntries.data?.map(e=>e.entry_id),organizer:Boolean(organizer.data),steamId:steam.data?.steam_id||null,stats:stats.data||{matches:0,wins:0,draws:0}},{headers});
+ const visibleEngines=(engines.data??[]).filter(engine=>isVisible(engine.tournament_id));
+ const engineMatches=visibleEngines.flatMap(e=>(e.state as State).matches.filter(m=>m.a&&m.b&&['ready','finished'].includes(m.status)).map(m=>({id:`${e.tournament_id}/${m.id}`,tournament_id:e.tournament_id,entry_a:m.a!,entry_b:m.b!,starts_at:tournaments.data?.find(t=>t.id===e.tournament_id)?.starts_at,score_a:m.result?.kind==='played'?m.result.a:null,score_b:m.result?.kind==='played'?m.result.b:null,status:m.status==='ready'?'scheduled':'finished',engine_match:m.id,scheduled_at:m.scheduledAt??null,result_kind:m.result?.kind||null,penalties:m.result?.kind==='played'?m.result.penalties??null:null})));
+ return NextResponse.json({engines:visibleEngines,engineIds:visibleEngines.map(e=>e.tournament_id),userId:user.id,teams:teamRows,members:members.data,tournaments:(tournaments.data??[]).filter(t=>isVisible(t.id)),entries:(entries.data??[]).filter(e=>isVisible(e.tournament_id)),matches:[...(matches.data??[]).filter(m=>isVisible(m.tournament_id)),...engineMatches],invites:invites.data,ownEntryIds:ownEntries.data?.map(e=>e.entry_id),organizer:Boolean(organizer.data),steamId:steam.data?.steam_id||null,stats:playerStats},{headers});
 }
 export async function POST(request:NextRequest) {
  if(request.headers.get('origin')!==request.nextUrl.origin) return NextResponse.json({error:'Forbidden'},{status:403,headers});
