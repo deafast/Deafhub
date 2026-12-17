@@ -3,7 +3,7 @@ import {useState,useEffect} from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import {openProviderWindow} from '@/lib/provider-window';
-import {Users,Wallet,Pencil,ArrowUpRight,ChevronDown,Shield,Gamepad2,Trophy,Share2,Activity,Clock,TriangleAlert} from 'lucide-react';
+import {Wallet,Pencil,ArrowUpRight,ChevronDown,Shield,Gamepad2,Trophy,Share2,Activity,Clock,TriangleAlert} from 'lucide-react';
 import MatchHistory from '@/components/hub/MatchHistory';
 import HubPanel from '@/components/hub/HubPanel';
 import AuthPanel from './AuthPanel';
@@ -80,7 +80,7 @@ export default function PlayerDashboard({profile,googleConnected,steamId,games:l
  <h1 translate="no">{profile.nickname||t('Игрок','Player')}</h1>
  <small className={styles.status}><Shield size={16}/> {t('Проверка DEAF|HUB · нет данных','DEAF|HUB verification · unavailable')}</small>
  <div className={styles.roles}><strong><Trophy size={17}/> {canManage?t('Организатор','Organizer'):t('Игрок','Player')}{current&&<Link className={styles.roleEvent} href={url}>{current.title} <ArrowUpRight size={15}/></Link>}</strong>
- {team&&<Link href="/team"><Users size={17}/> {team.name}</Link>}</div>
+ {team&&<Link href="/team"><span className={styles.teamMark} aria-hidden="true">{Array.from(team.name.trim())[0]}</span>{team.name}</Link>}</div>
  <h2>{t('Аккаунты и контакты','Accounts and contacts')}</h2>
    <div className={styles.accountStrip} role="group" aria-label={t('Аккаунты и контакты','Accounts and contacts')}>
    {steamId?<div className={styles.stripProvider}><SteamProfile key={steamId} steamId={steamId} ru={ru}/></div>:<Link href="#steam-account" className={styles.stripProvider} aria-label={t('Steam — не привязан. Настроить подключение.','Steam — not connected. Set up connection.')} title={t('Привязать Steam','Link Steam')}><Image src="/auth/steam-mark.svg" width={32} height={32} alt=""/></Link>}
@@ -118,7 +118,7 @@ export default function PlayerDashboard({profile,googleConnected,steamId,games:l
  {games.length>1&&<button className={styles.toggle} aria-expanded={expanded} onClick={()=>expand(!expanded)}><Gamepad2 size={21}/>{t('Мои игры','My games')}<b>{games.length}</b><ChevronDown size={18}/></button>}
  <div className={games.length===1||expanded?styles.open:styles.closed}>
  {games.map(g=><button key={g.id} aria-label={g.name} aria-pressed={game===g.id} onClick={()=>select(game===g.id?'':g.id)}>{g.id==='dota2'?<Image src="/branding/game-logos/dota2.png" width={112} height={22} style={{width:112,height:'auto'}} alt=""/>:<>{gameIcon(g.id)}{g.name}</>}<ChevronDown size={16}/></button>)}
- {selected&&<div>{game==='cs2'?<><p>Premier · {selected.verifiedPremier||t('Нет данных','Unavailable')}</p><p>FACEIT · {selected.verifiedFaceit||t('Нет данных','Unavailable')}</p></>:<p>{selected.verifiedRank||t('Ранг недоступен','Rank unavailable')}</p>}
+ {selected&&<div>{game==='cs2'&&(selected.verifiedPremier||selected.verifiedFaceit)?<>{selected.verifiedPremier&&<p>Premier · {selected.verifiedPremier}</p>}{selected.verifiedFaceit&&<p>FACEIT · {selected.verifiedFaceit}</p>}</>:<p>{selected.verifiedRank||t('Ранг недоступен','Rank unavailable')}</p>}
  {count!==undefined&&<p>DEAF|HUB · {t('Матчей','Matches')}: {count}{history.value?.nextCursor?'+':''}</p>}
  <button onClick={()=>setActive('history')}>{t('История матчей','Match history')}</button></div>}
  </div></div>}
@@ -135,7 +135,7 @@ export default function PlayerDashboard({profile,googleConnected,steamId,games:l
  <section className={styles.teamPanel}><h2>{t('Команда','Team')}</h2>
  {teams.map(row=><div key={row.id}><strong>{row.name}</strong><div className={styles.roster}>{data?.members.filter(m=>m.team_id===row.id).slice(0,5).map(m=><span key={m.user_id} title={m.nickname} aria-label={m.nickname}>{Array.from(m.nickname||'?')[0]}</span>)}</div></div>)}
  <Link href="/team">{t('Состав и приглашения','Roster and invitations')}</Link></section>
- <section className={styles.wallet}><h2><Wallet size={19}/>{t('Кошелёк','Wallet')}</h2><p>{t('Пока недоступен','Currently unavailable')}</p></section>
+
  <section className={styles.recentPanel}><h2>{t('Последние матчи','Recent matches')}</h2>
  {history.failed?failure(history.reload):!history.value?loading:history.value.items.length?history.value.items.slice(0,2).map(m=><button key={m.match_id} onClick={()=>setActive('history')}><span>{gameIcon(m.game)}</span><span>{m.tournament_title}<small>{m.player_a} · {m.player_b}</small></span>{m.score_a!==null&&m.score_b!==null&&<b>{m.score_a}:{m.score_b}</b>}</button>):<p>{t('Нет подтверждённых матчей','No confirmed matches')}</p>}
  </section>

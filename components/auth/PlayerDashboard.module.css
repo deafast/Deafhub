@@ -174,3 +174,13 @@
  .grid .identity:has(.stripProvider>p) .tools{padding-right:0}
  .identity:has(.stripProvider>p) .roles strong{grid-row:6}
 }
+@media(min-width:1100px){
+ .grid .identity{position:relative;padding-top:56px}
+ .identity>.walletToggle{display:flex;position:absolute;top:8px;right:10px;font-size:13px}
+ .walletNote{display:block;margin:0;text-align:right}
+}
+@media(max-width:1099px){
+ .grid .roles a{min-height:44px}
+ .identity:has(.stripProvider>p) .accountStrip{grid-row:5;justify-self:stretch}
+ .grid .identity:has(.stripProvider>p) .tools{padding-right:0}
+}
