@@ -86,3 +86,23 @@ test('map statistics can be reloaded after a failed read without posting a resul
  assert.deepEqual(requests.map(request=>request.method),['GET','GET']);
  assert.equal(requests[0].url,requests[1].url);
 });
+
+test('map inventory distinguishes empty, unknown and partial slots while keeping zero KDA',async t=>{
+ const React=require('react'), Renderer=require('react-test-renderer');
+ global.IS_REACT_ACT_ENVIRONMENT=true;
+ const players=Array.from({length:10},(_,i)=>({side:i<5?'radiant':'dire',kills:0,deaths:null,assists:1,
+  items:i===0?Array(6).fill(0):i===5?[1,null,0,0,0,0]:Array(6).fill(null),itemNames:['Blink Dagger']}));
+ const Component=load('components/hub/DotaImportedMatch.tsx',{},{
+  URLSearchParams,AbortController,setTimeout:fn=>queueMicrotask(fn),clearTimeout,
+  fetch:async()=>Response.json({closed:true,maps:[{players,id:'123',number:1,labels:[],mvp:null,duration:900}]})
+ }).default;
+ let view;
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,{tournament,match:'U1.0',ru:false,teamA:'A',teamB:'B'}))});
+ t.after(async()=>Renderer.act(async()=>view.unmount()));
+ await Renderer.act(async()=>view.root.findByType('details').props.onToggle({currentTarget:{open:true}}));
+ const rows=view.root.findByType('tbody').findAllByType('tr').map(r=>r.findAllByType('td').map(c=>c.children.join('')));
+ assert.equal(rows[0][3],'0/—/1');
+ assert.equal(rows[0][4],'No items');
+ assert.equal(rows[1][4],'No data');
+ assert.equal(rows[5][4],'Blink Dagger · incomplete data');
+});

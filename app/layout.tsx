@@ -84,7 +84,7 @@ export default function RootLayout({
         <Providers>
           <Preloader />
           <Header />
-          <main className="flex-1 pb-20 md:pb-0">{children}</main>
+          <main className="min-w-0 flex-1 pb-20 md:pb-0">{children}</main>
           <BottomNav />
         </Providers>
       </body>
