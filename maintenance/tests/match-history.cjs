@@ -73,3 +73,10 @@ test('hub excludes retired tournament rows and subtracts only its results from t
  assert.deepEqual(data.tournaments.map(t=>t.id),[real]);
  assert.deepEqual(data.stats,{matches:1,wins:1,draws:0});
 });
+test('hide both old solo-mid events while preserving the name for other dates and games',()=>{
+ const date='2026-10-25T17:00:00+03:00';
+ assert.ok(retired.isRetiredDotaTest('dota2','1x1 solo mid',date));
+ assert.ok(retired.isRetiredDotaTest('dota2','1x1 solo mid','2026-10-25T14:00:00Z'));
+ assert.ok(!retired.isRetiredDotaTest('dota2','1x1 solo mid','2026-10-26T14:00:00Z'));
+ assert.ok(!retired.isRetiredDotaTest('cs2','1x1 solo mid',date));
+});

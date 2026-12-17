@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { retiredDotaTestTitle } from '@/lib/retired-dota-test';
+import { isRetiredDotaTest, retiredDotaTestTitle, retiredSoloMidTitle } from '@/lib/retired-dota-test';
 import { retiredTestStats } from '@/lib/retired-dota-test-stats';
 import { createClient } from '@/lib/supabase/server';
 import {declaredBodyTooLarge,readBoundedJson} from '@/lib/request-body';
@@ -74,11 +74,11 @@ export async function GET(request:NextRequest) {
   client.from('steam_accounts').select('steam_id').eq('user_id',user.id).maybeSingle(),
   (selected?enginesQuery.eq('tournament_id',selected):enginesQuery).limit(500),
   client.from('hub_all_player_stats').select('matches,wins,draws').eq('user_id',user.id).maybeSingle(),
-  client.from('hub_tournaments').select('id').eq('game','dota2').eq('title',retiredDotaTestTitle),
+  client.from('hub_tournaments').select('id,game,title,starts_at').eq('game','dota2').in('title',[retiredDotaTestTitle,retiredSoloMidTitle]),
  ]);
  if(results.some(r=>r.error)) return NextResponse.json({error:'Competition setup is not complete'},{status:503,headers});
  const [teams,members,tournaments,entries,matches,invites,ownEntries,organizer,steam,engines,stats,retired]=results;
- const retiredIds=new Set((retired.data??[]).map(t=>t.id));
+ const retiredIds=new Set((retired.data??[]).filter(t=>isRetiredDotaTest(t.game,t.title,t.starts_at)).map(t=>t.id));
  const isVisible=(id:string)=>!retiredIds.has(id);
  const ownEntryIds=(ownEntries.data??[]).map(e=>e.entry_id);
  const playerStats=stats.data??{matches:0,wins:0,draws:0};

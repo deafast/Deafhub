@@ -9,7 +9,7 @@ export async function GET(request:NextRequest){
  const client=await createClient();if(!client)return NextResponse.json({error:'Unavailable'},{status:503,headers});
  const {data:{user},error}=await client.auth.getUser();if(error||!user)return NextResponse.json({error:'Sign in required'},{status:401,headers});
  let cursor;try{cursor=readHistoryCursor(request.nextUrl.searchParams.get('cursor'));}catch{return NextResponse.json({error:'Invalid cursor'},{status:400,headers});}
- type HistoryRow={game:string;tournament_title:string;sort_at:string;sort_key:string;[key:string]:unknown};
+ type HistoryRow={game:string;tournament_title:string;tournament_starts_at?:string;sort_at:string;sort_key:string;[key:string]:unknown};
  const visible:HistoryRow[]=[];
  let lastRead: {at:string;key:string}|null=null;
  let more=false;
@@ -22,7 +22,7 @@ export async function GET(request:NextRequest){
   let filled=false;
   for(let i=0;i<page.length;i++){
    const row=page[i];
-   if(isRetiredDotaTest(row.game,row.tournament_title))continue;
+   if(isRetiredDotaTest(row.game,row.tournament_title,row.tournament_starts_at))continue;
    visible.push(row);
    if(visible.length===pageSize){
     lastRead={at:row.sort_at,key:row.sort_key};
