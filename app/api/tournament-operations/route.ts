@@ -76,7 +76,7 @@ export async function GET(req:NextRequest){
   readEntryRows(client,'hub_eligibility_reviews',ids),
   readAwardBatches(client,tid.data),
   readEntryRows(client,'hub_awards',ids),
-  client.from('hub_ops_audit').select('*').eq('tournament_id',tid.data).order('created_at',{ascending:false}).limit(100),
+  client.from('hub_ops_audit').select('*').eq('tournament_id',tid.data).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100),
   client.from('hub_engine_audit').select('revision,command,actor_id,created_at').eq('tournament_id',tid.data).order('created_at',{ascending:false}).order('revision',{ascending:false}).limit(100),
  ]);
  if(results.some(r=>r.error))return reply({error:'Tournament operations unavailable'},503);
