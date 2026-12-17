@@ -67,7 +67,6 @@
 .chart svg{width:100%;margin:12px auto}
 .right section>button span:nth-child(2){flex:1}
 .right section>button{padding:10px}
-.right .wallet{min-height:108px}
 .roster{justify-content:space-between}
 .roster span{width:clamp(30px,2.7vw,46px)}
 @media(max-width:1099px){
@@ -83,7 +82,7 @@
 .walletNote{display:block;grid-column:1/-1}
 .roles{grid-area:3/2/4/4;justify-content:flex-start;background:none;padding:0;border:0;font-size:13px}
 .roles svg{display:inline;color:#39d6c1}
-.identity h2,.wallet,.chart,.grid .numbers,.games .closed{display:none}
+.identity h2,.chart,.grid .numbers,.games .closed{display:none}
 .identity .tools{grid-column:1/-1;grid-row:4;justify-content:start;padding-right:184px;gap:4px}
 .tools>*{font-size:0;gap:0;min-width:44px;flex:0 1 50%}
 .accountStrip{grid-row:4;grid-column:1/-1;justify-self:end;gap:0;border:0;padding:0}
@@ -106,7 +105,6 @@
 .inner .overviewTabs{order:1;display:grid;grid-template-columns:1fr 1fr;margin:0}
 .inner nav button{font-size:14px;padding:6px}
 .right>section,.right>details{order:2}
-.right .wallet{display:none}
 }
 
 .metrics{display:grid;gap:12px}
@@ -141,4 +139,15 @@
 .grid .identity .tools{padding-right:192px}
 .grid .roles a{min-height:32px}
 .identity .walletToggle{align-items:center;gap:6px}
+}
+.teamMark{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:6px;border:1px solid #39d6c166;background:#183b49;color:#95f4e7;font-size:12px;font-weight:750}
+@media(min-width:1100px){
+ .grid .identity{position:relative;padding-top:56px}
+ .identity>.walletToggle{display:flex;position:absolute;top:8px;right:10px;font-size:13px}
+ .walletNote{display:block;margin:0;text-align:right}
+}
+@media(max-width:1099px){
+ .grid .roles a{min-height:44px}
+ .identity:has(.stripProvider>p) .accountStrip{grid-row:5;justify-self:stretch}
+ .grid .identity:has(.stripProvider>p) .tools{padding-right:0}
 }
