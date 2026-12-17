@@ -1,7 +1,7 @@
 import styles from './DotaCupTile.module.css';
 
 export default function DotaCupTile({ status, label, ru, onRegister }: {
-  status: string;
+  status?: string;
   label: string;
   ru: boolean;
   onRegister: () => void;
