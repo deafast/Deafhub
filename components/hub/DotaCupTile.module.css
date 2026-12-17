@@ -1,4 +1,4 @@
-.tile{position:relative;isolation:isolate;overflow:hidden;container-type:inline-size;display:flex;align-items:center;min-height:clamp(195px,24vw,480px);border:1px solid #81624f66;border-radius:18px;background:#1a1017 url('/branding/tournaments/DEAFHUB-Aegis-2048x512.png') right center/auto 100% no-repeat;color:#fff4ec}
+.tile{position:relative;isolation:isolate;overflow:hidden;container-type:inline-size;display:flex;align-items:center;min-height:195px;aspect-ratio:4/1;border:1px solid #81624f66;border-radius:18px;background:#1a1017 url('/branding/tournaments/DEAFHUB-Aegis-2048x512.png') right center/cover no-repeat;color:#fff4ec}
 .copy{position:relative;z-index:1;display:grid;justify-items:start;gap:7px;min-width:0;padding:clamp(16px,4cqw,65px);background:linear-gradient(90deg,#170e17e6 0%,#170e17a8 72%,transparent)}
 .copy h3{font-size:clamp(22px,5cqw,66px);font-weight:850;line-height:1.04}
 .copy>p{margin:0;color:#ead6cb}
@@ -6,7 +6,7 @@
 .copy button{min-height:44px;margin-top:8px;padding:8px 14px;border-radius:7px;background:#6be8e0;color:#091c20;font-weight:800}
 .copy button:focus-visible{outline:2px solid white;outline-offset:3px}
 @media(min-width:768px) and (prefers-reduced-motion:no-preference){
- .tile[data-registration-open=true]::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 87% 1%,#ffe4b786 0%,#fbc17944 3%,transparent 11%);opacity:0;animation:rim 850ms 300ms ease-in-out 1}
+ .tile[data-registration-open=true]::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 87% 4%,#ffe4b786 0%,#fbc17944 3%,transparent 11%);opacity:0;animation:rim 850ms 300ms ease-in-out 1}
  @keyframes rim{35%{opacity:1}72%{opacity:.55}}
 }
 @media(max-width:600px){
