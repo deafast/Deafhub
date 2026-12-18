@@ -304,3 +304,18 @@ test('organizer entries menu lists only tournaments the current organizer manage
  await Renderer.act(async()=>selector.props.onChange({target:{value:'event'}}));
  assert.equal(entries.findByType('button').children.join(''),'Open entries');
 });
+
+test('CS2 organizer sees the draft limit while a different game role does not',async t=>{
+ const original=global.fetch;
+ let view;
+ t.after(()=>{global.fetch=original;});
+ const Component=panel(false);
+ for(const game of ['cs2','fc']){
+  global.fetch=async()=>Response.json({...hubFixture(),organizerGames:[game]});
+  await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,{section:'tournaments',organizerView:true}));});
+  const html=JSON.stringify(view.toJSON());
+  assert.equal(html.includes('CS2 drafts cannot be saved yet.'),game==='cs2');
+  assert.doesNotMatch(html,/Create Dota 2 tournament|Save CS2 draft/);
+  await Renderer.act(async()=>view.unmount());
+ }
+});
