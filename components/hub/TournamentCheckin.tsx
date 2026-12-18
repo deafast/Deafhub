@@ -51,7 +51,7 @@ export default function TournamentCheckin({id,owner,ru,locked,userId,players,ent
  const current=(c:Checkin)=>c.ready&&c.window_version===w?.version&&c.policy_version===policyVersion&&c.rules_version===data?.rulesVersion;
  const dates=(v:string|null)=>v?new Intl.DateTimeFormat(ru?'ru-RU':'en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'}).format(new Date(v))+' UTC':'—';
  return <section className="space-y-4 rounded-2xl border border-white/10 p-4"><h4 className="font-bold">{text('Готовность к турниру · Check-in','Tournament check-in')}</h4>
- <p className="text-sm text-white/70">{text('Каждый допущенный игрок подтверждает готовность лично. Это отдельное действие после принятия правил.','Every approved player checks in personally, separately from accepting the rules.')}</p>
+ <p className="text-sm text-white/70">{text('Если check-in включён, каждый допущенный игрок сам нажимает «Я готов к турниру» в указанное время. Согласие с правилами нужно подтвердить отдельно.','If check-in is enabled, each approved player selects “Check in” during the posted window. Accepting the rules is a separate step.')}</p>
  {error?<p role="alert" className="text-red-300">{readable(error)}</p>:null}{notice?<p role="status">{text('Готовность обновлена.','Check-in updated.')}</p>:null}
  {!data&&!error?<p role="status">{text('Загрузка…','Loading…')}</p>:null}
  {data?<p>{w?.enabled?`${dates(w.opens_at)} — ${dates(w.closes_at)}`:text('Обязательный check-in не включён.','Required check-in is not enabled.')}</p>:null}
@@ -89,7 +89,7 @@ export default function TournamentCheckin({id,owner,ru,locked,userId,players,ent
     <div aria-live="polite" aria-atomic="true" className="space-y-1">
      <p>{checkedIn?text('Вы подтвердили готовность.','You are checked in.'):text('Ваша готовность не подтверждена.','You have not checked in.')}</p>
      {!locked&&!isOpen?<p className="text-sm text-white/70">{now<opensAt?text('Check-in ещё не открыт.','Check-in has not opened yet.'):text('Окно check-in закрыто.','The check-in window is closed.')}</p>:null}
-     {!locked&&isOpen&&!checkedIn?<p>{text('Подтвердите готовность до окончания check-in.','Check in before the window closes.')}</p>:null}
+     {!locked&&isOpen&&!checkedIn?<p>{text('Нажмите «Я готов к турниру», пока check-in открыт.','Select “Check in” before the window closes.')}</p>:null}
     </div>
     {!locked&&isOpen?<div className="flex flex-wrap gap-3">
      <button disabled={busy} className={checkedIn?'min-h-11 rounded-xl border border-white/15 px-4 py-3 disabled:opacity-40':button} onClick={()=>void save({action:'check_in',entry_id:entry.id,window_version:w.version,ready:!checkedIn})}>
