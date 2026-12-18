@@ -319,3 +319,25 @@ test('CS2 organizer sees the draft limit while a different game role does not',a
   await Renderer.act(async()=>view.unmount());
  }
 });
+
+test('EA FC organizer sees the individual draft limitation and retains individual creation',async t=>{
+ const original=global.fetch;
+ t.after(()=>{global.fetch=original;});
+ const Component=panel(false);
+ for(const game of ['fc','cs2']){
+  global.fetch=async()=>Response.json({...hubFixture(),organizerGames:[game]});
+  let view;
+  await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,{section:'tournaments',organizerView:true}));});
+  try{
+   assert.equal(JSON.stringify(view.toJSON()).includes('Players enter EA Sports FC tournaments individually.'),game==='fc');
+   assert.doesNotMatch(JSON.stringify(view.toJSON()),/Save EA Sports FC draft/);
+   if(game==='fc'){
+    const selector=view.root.findByProps({name:'game'});
+    await Renderer.act(async()=>selector.props.onChange({target:{value:'fc'}}));
+    const size=view.root.findByProps({name:'roster_size'});
+    assert.equal(size.props.defaultValue,1);
+    assert.equal(size.props.readOnly,true);
+   }
+  }finally{await Renderer.act(async()=>view.unmount());}
+ }
+});
