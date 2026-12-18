@@ -55,6 +55,8 @@ test('organization route checks the current user and existing role before render
  const cases=[
   {user:null,redirect:'/sign-in'},
   {data:{games:[]},redirect:'/profile'},
+  {data:{games:[],tournamentAssistant:true},redirect:'/profile'},
+  {data:{games:['cs2'],tournamentAssistant:true},siteOwner:false},
   {data:{games:['unknown']},redirect:'/profile'},
   {data:{games:['cs2']},error:new Error('unavailable'),redirect:'/profile'},
   {data:{games:['dota2']},siteOwner:false},
