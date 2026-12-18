@@ -284,3 +284,23 @@ test('organizer schedule distinguishes match time from the tournament start',asy
  assert.match(messages,/The bracket has been created/);
  assert.doesNotMatch(messages,/2027|Match times are scheduled/);
 });
+
+test('organizer entries menu lists only tournaments the current organizer manages',async t=>{
+ const original=global.fetch;
+ const data=hubFixture();
+ data.organizerGames=['cs2'];
+ data.tournaments.push({...data.tournaments[0],id:'foreign',organizer_id:'other'});
+ data.tournaments.push({...data.tournaments[0],id:'wrong-game',game:'fc'});
+ global.fetch=async()=>Response.json(data);
+ t.after(()=>{global.fetch=original;});
+ const Component=panel(false);
+ let view;
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,{section:'tournaments',organizerView:true}));});
+ t.after(async()=>Renderer.act(async()=>view.unmount()));
+ const entries=view.root.findByProps({id:'organizer-entries'});
+ const selector=entries.findByType('select');
+ assert.deepEqual(selector.findAllByType('option').map(option=>option.props.value),['','event']);
+ assert.equal(entries.findAllByType('button').length,0);
+ await Renderer.act(async()=>selector.props.onChange({target:{value:'event'}}));
+ assert.equal(entries.findByType('button').children.join(''),'Open entries');
+});

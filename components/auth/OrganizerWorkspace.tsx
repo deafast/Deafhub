@@ -21,6 +21,7 @@ export default function OrganizerWorkspace({ siteOwner }: { siteOwner: boolean }
    <nav aria-label={text('Разделы кабинета', 'Dashboard sections')} className="flex flex-wrap content-start gap-2 lg:flex-col">
     <a className={navLink} href="#organizer-overview">{text('Обзор', 'Overview')}</a>
     <a className={navLink} href="#organizer-tournaments">{text('Турниры', 'Tournaments')}</a>
+    <a className={navLink} href="#organizer-entries">{text('Заявки и допуск', 'Entries and admission')}</a>
     <a className={navLink} href="#organizer-launch">{text('Check-in и запуск', 'Check-in and launch')}</a>
     <a className={navLink} href="#organizer-schedule">{text('Расписание и сетка', 'Schedule and bracket')}</a>
     <a className={navLink} href="#organizer-disputes">{text('Споры', 'Disputes')}</a>
