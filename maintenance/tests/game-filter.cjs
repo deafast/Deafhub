@@ -221,3 +221,20 @@ for(const ru of [true,false])test(`banner game switch contains three games witho
  const html=renderToStaticMarkup(React.createElement(GameFilter,{value:'cs2',onChange:()=>{},ru,hideAll:true}));
  assert.equal((html.match(/type="button"/g)||[]).length,3);assert.doesNotMatch(html,/Все игры|All games/);assert.match(html,/aria-pressed="true"[^>]*>.*CS2/);
 });
+
+test('organizer rules index includes only visible tournaments with published rules',async t=>{
+ const original=global.fetch;
+ const data=hubFixture();
+ data.organizerGames=['cs2'];
+ data.tournaments.push({...data.tournaments[0],id:'blank',title:'QA blank',rules:' '});
+ data.tournaments.push({...data.tournaments[0],id:'foreign',title:'QA foreign',organizer_id:'other'});
+ global.fetch=async()=>Response.json(data);
+ t.after(()=>{global.fetch=original;});
+ const Component=panel(false);
+ let view;
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,{section:'tournaments',organizerView:true}));});
+ t.after(async()=>Renderer.act(async()=>view.unmount()));
+ const index=view.root.findByProps({id:'organizer-rules'});
+ const titles=index.findAllByType('button').map(button=>button.children.join(''));
+ assert.deepEqual(titles,['PRIVATE TOURNAMENT']);
+});

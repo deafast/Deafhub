@@ -31,10 +31,11 @@ export default function DotaCupDrafts({ru,onPublished,detailsRef,id}:{ru:boolean
  }
  return <details ref={detailsRef} id={id} className="space-y-3 rounded-xl border border-white/10 p-4">
   <summary className="min-h-11 cursor-pointer font-bold">{text('Черновики кубков Dota 2 5×5','Dota 2 5v5 cup drafts')}</summary>
+  <p>{text('Сохранение черновика не меняет правила, которые видят участники.','Saving a draft does not change the rules participants see.')}</p>
   <form className="space-y-3" onSubmit={save}>
    <label>{text('Название','Title')}<input className={field} name="title" minLength={3} maxLength={100} required/></label>
    <label>{text('Начало · UTC','Start · UTC')}<input className={field} type="datetime-local" name="starts_at" required/></label>
-   <label>{text('Регламент','Rules')}<textarea className={field} name="rules" minLength={20} maxLength={12000} required/></label>
+   <label>{text('Регламент в черновике','Draft rules')}<textarea className={field} name="rules" minLength={20} maxLength={12000} required/></label>
    <button className={button} disabled={busy}>{text('Сохранить черновик','Save draft')}</button>
   </form>
   <button className={button} disabled={busy} onClick={()=>void run(async client=>{
