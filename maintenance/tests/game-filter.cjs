@@ -238,3 +238,26 @@ test('organizer rules index includes only visible tournaments with published rul
  const titles=index.findAllByType('button').map(button=>button.children.join(''));
  assert.deepEqual(titles,['PRIVATE TOURNAMENT']);
 });
+
+test('organizer launch lists only managed tournaments and reports known launch blockers',async t=>{
+ const original=global.fetch;
+ const data=hubFixture();
+ data.organizerGames=['cs2'];
+ data.tournaments.push({...data.tournaments[0],id:'foreign',title:'QA foreign',organizer_id:'other'});
+ data.matches=[{id:'m',tournament_id:'event',status:'scheduled',starts_at:'2027-01-01T10:00:00Z'}];
+ global.fetch=async()=>Response.json(data);
+ t.after(()=>{global.fetch=original;});
+ const Component=panel(false);
+ let view;
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,{section:'tournaments',organizerView:true}));});
+ t.after(async()=>Renderer.act(async()=>view.unmount()));
+ const launch=view.root.findByProps({id:'organizer-launch'});
+ const selector=launch.findByType('select');
+ assert.deepEqual(selector.findAllByType('option').map(option=>option.props.value),['','event']);
+ await Renderer.act(async()=>selector.props.onChange({target:{value:'event'}}));
+ const messages=JSON.stringify(launch.findAllByType('p').map(node=>node.children));
+ assert.match(messages,/Review the remaining entries before launch/);
+ assert.match(messages,/2 to 64 approved entries/);
+ assert.match(messages,/Manually scheduled matches block bracket launch/);
+ assert.match(messages,/server verifies all requirements/);
+});

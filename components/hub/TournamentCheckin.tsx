@@ -3,7 +3,7 @@ import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 type Window={version:string;enabled:boolean;opens_at:string|null;closes_at:string|null};
 type Checkin={entry_id:string;user_id:string;ready:boolean;window_version:string;rules_version:string;policy_version:string|null};
 type Readiness={entry_id:string;user_id:string;nickname:string;steam_linked:boolean|null;admission:string;checked_in:boolean;checkin_enabled:boolean};
-type Props={id:string;owner:boolean;ru:boolean;locked:boolean;userId:string;players:{entry_id:string;user_id:string;nickname:string}[];entries:{id:string;status:string}[];policyVersion:string|null;name:(id:string)=>string};
+type Props={focusSection?:boolean;onFocused?:()=>void;id:string;owner:boolean;ru:boolean;locked:boolean;userId:string;players:{entry_id:string;user_id:string;nickname:string}[];entries:{id:string;status:string}[];policyVersion:string|null;name:(id:string)=>string};
 const field='mt-2 block min-h-11 w-full min-w-0 max-w-full rounded-xl border border-white/15 bg-background p-3 text-white';
 const button='min-h-11 rounded-xl bg-primary px-4 py-3 font-bold text-background disabled:opacity-40';
 const maxTimerDelay=2_147_483_647;
@@ -18,7 +18,14 @@ const errors:Record<string,[string,string]>={
  'Confirm current participation rules first':['Сначала подтвердите актуальные условия участия.','Confirm the current participation rules first.'],
  'Sign in required':['Войдите в аккаунт.','Sign in to continue.'],
 };
-export default function TournamentCheckin({id,owner,ru,locked,userId,players,entries,policyVersion,name}:Props){
+export default function TournamentCheckin({id,owner,ru,locked,userId,players,entries,policyVersion,name,focusSection=false,onFocused}:Props){
+ const heading=useRef<HTMLHeadingElement>(null);
+ useEffect(()=>{
+  if(!focusSection)return;
+  heading.current?.focus({preventScroll:true});
+  heading.current?.scrollIntoView({block:'start',behavior:'instant'});
+  onFocused?.();
+ },[focusSection,onFocused]);
  const [data,setData]=useState<{window:Window|null;checkins:Checkin[];roster?:Readiness[];rulesVersion:string}|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(false);
  const request=useRef<AbortController|null>(null);
  const lifecycle=useRef(0),saving=useRef(false),sessionGeneration=useRef(0);
@@ -50,7 +57,7 @@ export default function TournamentCheckin({id,owner,ru,locked,userId,players,ent
  const isOpen=now>=opensAt&&now<closesAt;
  const current=(c:Checkin)=>c.ready&&c.window_version===w?.version&&c.policy_version===policyVersion&&c.rules_version===data?.rulesVersion;
  const dates=(v:string|null)=>v?new Intl.DateTimeFormat(ru?'ru-RU':'en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'}).format(new Date(v))+' UTC':'—';
- return <section className="space-y-4 rounded-2xl border border-white/10 p-4"><h4 className="font-bold">{text('Готовность к турниру · Check-in','Tournament check-in')}</h4>
+ return <section className="space-y-4 rounded-2xl border border-white/10 p-4"><h4 ref={heading} tabIndex={-1} className="scroll-mt-24 font-bold">{text('Готовность к турниру · Check-in','Tournament check-in')}</h4>
  <p className="text-sm text-white/70">{text('Если check-in включён, каждый допущенный игрок сам нажимает «Я готов к турниру» в указанное время. Согласие с правилами нужно подтвердить отдельно.','If check-in is enabled, each approved player selects “Check in” during the posted window. Accepting the rules is a separate step.')}</p>
  {error?<p role="alert" className="text-red-300">{readable(error)}</p>:null}{notice?<p role="status">{text('Готовность обновлена.','Check-in updated.')}</p>:null}
  {!data&&!error?<p role="status">{text('Загрузка…','Loading…')}</p>:null}
@@ -62,6 +69,7 @@ export default function TournamentCheckin({id,owner,ru,locked,userId,players,ent
  <label className="block">{text('Причина изменения','Reason for change')}<input name="reason" className={field} required minLength={3} maxLength={500}/></label>
  <p className="text-sm text-white/70">{text('Если измените время, игрокам нужно будет отметиться заново. Пока не все допущенные игроки готовы, запуск недоступен. Автоматического поражения за пропуск check-in нет.','If you change the times, players must check in again. The tournament cannot start until every approved player has checked in. Missing check-in does not cause an automatic forfeit.')}</p>
  <button disabled={busy} className={button}>{text('Сохранить окно check-in','Save check-in window')}</button></form>:null}
+ {owner&&data&&w?.enabled&&entries.some(entry=>entry.status==='approved'&&!data.roster?.some(player=>player.entry_id===entry.id))?<p role="status">{text('Нет данных о готовности для части допущенных составов.','Readiness is unavailable for some approved entries.')}</p>:null}
  {entries.map(entry=>{
   const rows=data?.roster?.filter(player=>player.entry_id===entry.id)??[];
   if(!rows.length)return null;
@@ -84,7 +92,7 @@ export default function TournamentCheckin({id,owner,ru,locked,userId,players,ent
   const checkedIn=ready.some(checkin=>checkin.user_id===userId);
   return <div key={entry.id} className="space-y-3 border-t border-white/10 pt-3">
    <p className="font-bold">{name(entry.id)}</p>
-   {owner?<p>{text('Готовы','Checked in')}: {ready.length}/{roster.length}</p>:null}
+
    {mine?<div className="space-y-3">
     <div aria-live="polite" aria-atomic="true" className="space-y-1">
      <p>{checkedIn?text('Вы подтвердили готовность.','You are checked in.'):text('Ваша готовность не подтверждена.','You have not checked in.')}</p>

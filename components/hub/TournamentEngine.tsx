@@ -83,7 +83,7 @@ export default function TournamentEngine({demo=false,id,rosterSize,game,owner,ru
   notice.schedule?text('расписание матчей: '+notice.schedule,'match schedules: '+notice.schedule):'',
   notice.results?text('результаты матчей: '+notice.results,'match results: '+notice.results):'',
   notice.ready?text('готовые пары: '+notice.ready,'ready pairings: '+notice.ready):'',
- ].filter(Boolean).join(' · ')}. {text('Откройте этапы и турнирную сетку для подробностей.','Open Stages and bracket for details.')}</p><button type="button" className="min-h-11 text-primary underline" onClick={()=>setNotice(null)}>{text('Закрыть уведомление','Dismiss notification')}</button></div>:null}</div>:null}<details open={demo||undefined} className="border-t border-white/10 pt-4"><summary className="cursor-pointer text-primary">{text('Этапы и турнирная сетка','Stages and bracket')}</summary>
+ ].filter(Boolean).join(' · ')}. {text('Откройте этапы и турнирную сетку для подробностей.','Open Stages and bracket for details.')}</p><button type="button" className="min-h-11 text-primary underline" onClick={()=>setNotice(null)}>{text('Закрыть уведомление','Dismiss notification')}</button></div>:null}</div>:null}<details data-tournament-engine="" open={demo||undefined} className="scroll-mt-24 border-t border-white/10 pt-4"><summary className="cursor-pointer text-primary">{text('Этапы и турнирная сетка','Stages and bracket')}</summary>
  {error?<p role="alert" className="mt-3 text-red-300">{ru?({
  'Schedule reason required':'Укажите причину назначения времени.',
  'Use a valid UTC schedule':'Укажите корректное время UTC.',
