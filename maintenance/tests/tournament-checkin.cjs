@@ -41,7 +41,7 @@ test('check-in explains closed windows and offers only the current personal acti
   assert.equal(findButton('Check in'), undefined);
   data.window.opens_at = new Date(now - 120_000).toISOString();
   await refresh();
-  assert.match(page(), /Check in before the window closes/);
+  assert.match(page(), /Select “Check in” before the window closes/);
   assert.ok(findButton('Check in'));
   data.checkins.push({
     entry_id: uuid(2), user_id: uuid(1), ready: true, window_version: uuid(3),

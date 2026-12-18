@@ -92,7 +92,9 @@ export default function TournamentCheckin({id,owner,ru,locked,userId,players,ent
      {!locked&&isOpen&&!checkedIn?<p>{text('Нажмите «Я готов к турниру», пока check-in открыт.','Select “Check in” before the window closes.')}</p>:null}
     </div>
     {!locked&&isOpen?<div className="flex flex-wrap gap-3">
-     <button disabled={busy} className={checkedIn?'min-h-11 rounded-xl border border-white/15 px-4 py-3 disabled:opacity-40':button} onClick={()=>void save({action:'check_in',entry_id:entry.id,window_version:w.version,ready:!checkedIn})}>
+     <button disabled={busy} className={checkedIn?'min-h-11 rounded-xl border border-white/15 px-4 py-3 disabled:opacity-40':button} onFocus={({currentTarget})=>{
+      if(currentTarget.matches(':focus-visible'))currentTarget.scrollIntoView({block:'nearest',behavior:'instant'});
+     }} onClick={()=>void save({action:'check_in',entry_id:entry.id,window_version:w.version,ready:!checkedIn})}>
       {checkedIn?text('Отменить готовность','Withdraw check-in'):text('Я готов к турниру','Check in')}
      </button>
     </div>:null}
