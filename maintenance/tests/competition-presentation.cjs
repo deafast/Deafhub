@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),React
 global.IS_REACT_ACT_ENVIRONMENT=true;
 const css={default:new Proxy({},{get:(_,key)=>key})};
 const link={default:({children,...props})=>React.createElement('a',props,children)};
-function load(file,imports={}){const scope={exports:{},AbortController,fetch:async()=>new Response(null,{status:503}),require:name=>imports[name]||(name.endsWith('.css')?css:require(name))};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,scope);return scope.exports;}
+function load(file,imports={},other={}){const scope={exports:{},AbortController,...other,fetch:async()=>new Response(null,{status:503}),require:name=>imports[name]||(name.endsWith('.css')?css:require(name))};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,scope);return scope.exports;}
 const Overview=load('components/hub/TournamentOverview.tsx',{'next/link':link}).default;
 const filters=load('lib/tournament-filters.ts');
 for(const ru of [true,false]){
@@ -81,4 +81,22 @@ test('organization route checks the current user and existing role before render
   }
   assert.equal(requests,item.user===null?0:1);
  }
+});
+
+test('Dota cup draft save keeps publishing as a separate action',async t=>{
+ const calls=[];
+ let refreshed=false,view;
+ const Drafts=load('components/hub/DotaCupDrafts.tsx',{
+  '@/lib/supabase/client':{createClient:()=>({rpc:async(name,payload)=>{calls.push({name,payload});return {data:'qa-draft'};}})},
+ },{FormData:class{get(name){return {title:'QA cup',rules:'QA rules for this isolated tournament',starts_at:'2099-01-01T10:00'}[name];}}}).default;
+ await act(async()=>{view=create(React.createElement(Drafts,{ru:false,id:'draft',detailsRef:React.createRef(),onPublished:async()=>{refreshed=true;}}));});
+ t.after(async()=>act(async()=>view.unmount()));
+ await act(async()=>view.root.findByType('form').props.onSubmit({preventDefault(){},currentTarget:{}}));
+ assert.deepEqual(calls.map(x=>x.name),['hub_save_dota_cup_draft']);
+ assert.equal(refreshed,false);
+ const publish=view.root.findAllByType('button').find(button=>button.children.join('')==='Publish and open registration');
+ assert.ok(publish);
+ await act(async()=>publish.props.onClick());
+ assert.deepEqual(calls.map(x=>x.name),['hub_save_dota_cup_draft','hub_publish_dota_cup_draft']);
+ assert.equal(refreshed,true);
 });

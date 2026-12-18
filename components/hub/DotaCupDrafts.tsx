@@ -1,9 +1,9 @@
 'use client';
-import {useState,type FormEvent} from 'react';
+import {useState,type FormEvent,type Ref} from 'react';
 import {createClient} from '@/lib/supabase/client';
 
 type Draft={id:string;title:string;rules:string;starts_at:string};
-export default function DotaCupDrafts({ru,onPublished}:{ru:boolean;onPublished:()=>Promise<void>}){
+export default function DotaCupDrafts({ru,onPublished,detailsRef,id}:{ru:boolean;onPublished:()=>Promise<void>;detailsRef:Ref<HTMLDetailsElement>;id:string}){
  const [drafts,setDrafts]=useState<Draft[]>([]);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const text=(r:string,e:string)=>ru?r:e;
@@ -29,7 +29,7 @@ export default function DotaCupDrafts({ru,onPublished}:{ru:boolean;onPublished:(
    setMessage(text('Черновик сохранён. Проверьте название, время и правила перед публикацией.','Draft saved. Check the title, time and rules before publishing.'));
   });
  }
- return <details className="space-y-3 rounded-xl border border-white/10 p-4">
+ return <details ref={detailsRef} id={id} className="space-y-3 rounded-xl border border-white/10 p-4">
   <summary className="min-h-11 cursor-pointer font-bold">{text('Черновики кубков Dota 2 5×5','Dota 2 5v5 cup drafts')}</summary>
   <form className="space-y-3" onSubmit={save}>
    <label>{text('Название','Title')}<input className={field} name="title" minLength={3} maxLength={100} required/></label>
