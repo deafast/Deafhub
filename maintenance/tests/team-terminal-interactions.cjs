@@ -37,7 +37,7 @@ for(const ru of [true,false])test(`filtering existing own teams offers reset and
  assert.equal(view.root.findAllByType('article').length,1);
  await act(async()=>view.root.findAllByType('button').find(n=>n.children.join('')==='CS2').props.onClick());
  assert.equal(view.root.findAllByType('article').length,0);
- assert.ok(view.root.findAll(n=>n.props.role==='status').some(n=>n.children.join('').includes(ru?'По выбранным условиям команд нет. Измените или сбросьте фильтры.':'No teams match. Change or reset the filters.')));
+ assert.ok(view.root.findAll(n=>n.props.role==='status').some(n=>n.children.join('').includes(ru?'Команд по этому запросу нет. Измените поиск или сбросьте фильтры.':'No teams match. Try a different search or reset the filters.')));
  await act(async()=>view.root.findAllByType('button').find(n=>n.children.join('')===(ru?'Сбросить фильтры':'Reset filters')).props.onClick());
  const articles=view.root.findAllByType('article');assert.equal(articles.length,1);assert.ok(JSON.stringify(view.toJSON()).includes('Alpha'));assert.equal(articles[0].findAllByType('h4')[0].children.join(''),'Alpha');
 });

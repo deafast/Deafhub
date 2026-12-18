@@ -12,7 +12,7 @@ function fixture(initial=blank(),customFetch){
 }
 for(const ru of [true,false])test(`LFP publishes only after the player submits the visible disclosure RU=${ru}`,async t=>{
  const f=fixture();let view;const props={...f.props,ru};await act(async()=>{view=create(React.createElement(f.Component,props));});t.after(async()=>act(async()=>view.unmount()));
- assert.match(JSON.stringify(view.toJSON()),ru?/Контакты из профиля не публикуются/:/Profile contacts are not published/);
+ assert.match(JSON.stringify(view.toJSON()),ru?/Контакты из профиля останутся скрыты/:/Your profile contacts stay private/);
  const input=view.root.findAllByType('input')[0],textarea=view.root.findByType('textarea');
  await act(async()=>{input.props.onChange({target:{value:'Support'}});textarea.props.onChange({target:{value:'Evenings'}});});assert.equal(f.calls.filter(c=>c.options.method==='POST').length,0);
  await act(async()=>{const submit=view.root.findByType('form').props.onSubmit;submit({preventDefault(){}});submit({preventDefault(){}});});
