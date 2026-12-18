@@ -1,5 +1,6 @@
 const {readFileSync}=require('node:fs');const vm=require('node:vm');const ts=require('typescript');const test=require('node:test');const assert=require('node:assert/strict');
-function load(file,imports={}){const code=ts.transpileModule(readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;const scope={exports:{},URL,Headers,Response,AbortController,fetch:(...args)=>global.fetch(...args),require:name=>name==='@/lib/request-body'?require('../test-support/request-body.cjs'):imports[name]||require(name)};vm.runInNewContext(code,scope);return scope.exports;}
+function load(file,imports={}){const code=ts.transpileModule(readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;const scope={exports:{},URL,Headers,Response,AbortController,setTimeout,clearTimeout,fetch:(...args)=>global.fetch(...args),require:name=>name==='@/lib/request-body'?require('../test-support/request-body.cjs'):imports[name]||require(name)};vm.runInNewContext(code,scope);return scope.exports;}
+const openDisputes=load('lib/tournament/open-disputes.ts');
 const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');let user={id:uuid(1)},calls=[],failure=null;
 const client={auth:{getUser:async()=>({data:{user},error:null})},rpc:async(name,args)=>{calls.push({name,args});return {data:{saved:true},error:failure};}};
 const route=load('app/api/tournament-results/route.ts',{'next/server':{NextResponse:{json:(v,init)=>Response.json(v,init)}},'@/lib/supabase/server':{createClient:async()=>client}});
@@ -9,7 +10,7 @@ test('result report API uses authenticated RPC and strips forged actor fields',a
 test('result API rejects guest, cross-origin, fractional score and oversized evidence',async()=>{calls=[];user=null;assert.equal((await route.POST(request())).status,401);user={id:uuid(1)};assert.equal((await route.POST(request(body,'https://foreign.example'))).status,403);for(const value of [{...body,result:{kind:'played',a:1.5,b:0}},{...body,evidence:'x'.repeat(2001)},{...body,action:'decide',report_id:uuid(4),reason:'x'}])assert.equal((await route.POST(request(value))).status,400);assert.equal(calls.length,0);});
 test('result API returns scoped-role denial and hides database internals',async()=>{failure={message:'Referee required'};assert.equal((await route.POST(request())).status,403);failure={message:'private SQL diagnostic'};assert.equal((await (await route.POST(request())).json()).error,'Could not save match report');failure=null;});
 const React=require('react'),Renderer=require('react-test-renderer');global.IS_REACT_ACT_ENVIRONMENT=true;
-for(const ru of [true,false])test(`captain sees report forms; unrelated player cannot submit or adjudicate RU=${ru}`,async t=>{const original=global.fetch;t.after(()=>{global.fetch=original;});let captain=true;const data=()=>({rules:{require_confirmation:true},referees:[],reports:[],confirmations:[],captainEntries:captain?[uuid(3)]:[],userId:uuid(1)});global.fetch=async url=>Response.json(url.includes('tournament-engine')?{state:{game:'cs2',matches:[{id:'U1.0',a:uuid(3),b:uuid(4),status:'ready'}]}}:data());const component=load('components/hub/TournamentResults.tsx').default;let view;const props={id:uuid(2),owner:false,ru,locked:true,name:id=>id,players:[]};await Renderer.act(async()=>{view=Renderer.create(React.createElement(component,props));});assert.equal(view.root.findAllByType('form').length,1);captain=false;await Renderer.act(async()=>{view.unmount();view=Renderer.create(React.createElement(component,props));});assert.equal(view.root.findAllByType('form').length,0);await Renderer.act(async()=>view.unmount());});
+for(const ru of [true,false])test(`captain sees report forms; unrelated player cannot submit or adjudicate RU=${ru}`,async t=>{const original=global.fetch;t.after(()=>{global.fetch=original;});let captain=true;const data=()=>({rules:{require_confirmation:true},referees:[],reports:[],confirmations:[],captainEntries:captain?[uuid(3)]:[],userId:uuid(1)});global.fetch=async url=>Response.json(url.includes('tournament-engine')?{state:{game:'cs2',matches:[{id:'U1.0',a:uuid(3),b:uuid(4),status:'ready'}]}}:data());const component=load('components/hub/TournamentResults.tsx',{'@/lib/tournament/open-disputes':openDisputes}).default;let view;const props={id:uuid(2),owner:false,ru,locked:true,name:id=>id,players:[]};await Renderer.act(async()=>{view=Renderer.create(React.createElement(component,props));});assert.equal(view.root.findAllByType('form').length,1);captain=false;await Renderer.act(async()=>{view.unmount();view=Renderer.create(React.createElement(component,props));});assert.equal(view.root.findAllByType('form').length,0);await Renderer.act(async()=>view.unmount());});
 
 test('referee queue links a disputed BO3 report to its written decision form',async t=>{
  const original=global.fetch;t.after(()=>{global.fetch=original;});
@@ -17,7 +18,7 @@ test('referee queue links a disputed BO3 report to its written decision form',as
  global.fetch=async url=>Response.json(url.includes('tournament-engine')
   ?{state:{game:'dota2',matches:[{id:'U1.0',a,b,status:'ready',scheduledAt:'2026-12-15T10:00:00Z'}]}}
   :{rules:{require_confirmation:true},referees:[{user_id:referee}],reports:[{id:report,match_id:'U1.0',is_current:true,result:{kind:'played',a:2,b:1},evidence:'Fixture screenshot',decided_by:null}],confirmations:[{report_id:report,entry_id:b,accepted:false,reason:'Fixture dispute'}],captainEntries:[],userId:referee});
- const Component=load('components/hub/TournamentResults.tsx').default;
+ const Component=load('components/hub/TournamentResults.tsx',{'@/lib/tournament/open-disputes':openDisputes}).default;
  const players=[a,b].flatMap((entry_id,side)=>Array.from({length:5},(_,i)=>({entry_id,user_id:uuid(20+side*5+i),nickname:'Fixture'})));
  let view;
  await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,{id,owner:false,ru:true,locked:true,name:String,players}));});
@@ -38,7 +39,7 @@ test('compact disputes reuse the match card and exclude resolved and own-match r
   rules:{require_confirmation:true},referees:[],reports,captainEntries:[],userId:self,
   confirmations:reports.map(r=>({report_id:r.id,entry_id:b,accepted:false,reason:'Fixture reason'})),
  });
- const Component=load('components/hub/TournamentResults.tsx').default;
+ const Component=load('components/hub/TournamentResults.tsx',{'@/lib/tournament/open-disputes':openDisputes}).default;
  let view;
  await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,{
   id:uuid(20),owner:true,ru:false,locked:true,name:String,players:[{entry_id:c,user_id:self,nickname:'QA'}],disputesOnly:true,
@@ -54,4 +55,25 @@ test('compact disputes reuse the match card and exclude resolved and own-match r
  const rendered=JSON.stringify(view.toJSON());
  assert.match(rendered,/Fixture open|Accept score as referee/);
  assert.doesNotMatch(rendered,/Fixture own|Fixture resolved|Assign referee/);
+});
+
+test('organizer attention keeps failed and empty reads distinct and opens only the top task',async t=>{
+ const original=global.fetch;
+ t.after(()=>{global.fetch=original;});
+ const Attention=load('components/hub/OrganizerAttention.tsx',{'@/lib/tournament/open-disputes':openDisputes}).default;
+ const opened=[];
+ let fail=true,view;
+ global.fetch=async()=>fail?Response.json({}, {status:503}):Response.json({window:null,roster:[]});
+ const props={event:{id:'qa',status:'open'},ru:false,launched:false,pending:0,onOpen:task=>opened.push(task)};
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(Attention,props));});
+ t.after(async()=>Renderer.act(async()=>view.unmount()));
+ assert.equal(view.root.findByProps({role:'alert'}).children.join(''),'Could not check tournament tasks.');
+ fail=false;
+ await Renderer.act(async()=>view.root.findByType('button').props.onClick());
+ assert.equal(view.root.findByProps({role:'status'}).children.join(''),'No tasks.');
+ await Renderer.act(async()=>view.update(React.createElement(Attention,{...props,pending:2})));
+ const action=view.root.findByType('button');
+ assert.equal(action.children.join(''),'Go to entries');
+ action.props.onClick();
+ assert.deepEqual(opened,['entries']);
 });

@@ -1,13 +1,11 @@
 'use client';
 import {useId,useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import type {State} from '@/lib/tournament/engine';
-type Report={is_current:boolean;id:string;match_id:string;result:{kind:'played';a:number;b:number;penalties?:{a:number;b:number}};evidence:string;decided_by:string|null;decision_reason:string|null};
-type Vote={report_id:string;entry_id:string;accepted:boolean;reason:string};
-type Data={rules:{require_confirmation:boolean}|null;referees:{user_id:string}[];reports:Report[];confirmations:Vote[];captainEntries:string[];userId:string};
+import {openDisputes,type TournamentReportData} from '@/lib/tournament/open-disputes';
 const field='mt-2 block min-h-11 w-full min-w-0 max-w-full rounded-xl border border-white/15 bg-background p-3 text-white';
 const button='min-h-11 rounded-xl border border-white/15 px-4 py-3 text-primary disabled:opacity-40';
 export default function TournamentResults({id,owner,ru,locked,name,players,disputesOnly=false}:{disputesOnly?:boolean;id:string;owner:boolean;ru:boolean;locked:boolean;name:(id:string)=>string;players:{user_id:string;nickname:string;entry_id:string}[]}){
- const [data,setData]=useState<Data|null>(null),[state,setState]=useState<State|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(false);
+ const [data,setData]=useState<TournamentReportData|null>(null),[state,setState]=useState<State|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(false);
  const reportAnchor=useId();
  const [selected,setSelected]=useState<string|null>(null);
  const queueButtons=useRef(new Map<string,HTMLButtonElement>());
@@ -36,13 +34,7 @@ export default function TournamentResults({id,owner,ru,locked,name,players,dispu
  'Revoke awards before correcting results':text('Перед исправлением организатор должен отозвать награды.','The organizer must revoke awards before a correction.'),
  'Sign in required':text('Войдите в аккаунт.','Sign in to continue.'),
  };
- const reviewQueue=data&&state&&(owner||data.referees.some(r=>r.user_id===data.userId))
-  ?data.reports.filter(report=>{
-   const match=state.matches.find(m=>m.id===report.match_id&&m.a&&m.b&&['ready','finished'].includes(m.status));
-   return match&&report.is_current&&!report.decided_by
-    &&!players.some(p=>p.user_id===data.userId&&[match.a,match.b].includes(p.entry_id))
-    &&data.confirmations.some(v=>v.report_id===report.id&&!v.accepted);
-  }):[];
+ const reviewQueue=openDisputes(data,state,owner,players);
  function submit(event:FormEvent<HTMLFormElement>,match:string,entry:string){
   event.preventDefault();const f=new FormData(event.currentTarget),pa=String(f.get('pa')??'').trim(),pb=String(f.get('pb')??'').trim();
   if(state?.game==='dota2'||state?.game==='cs2'){
