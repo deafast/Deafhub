@@ -85,7 +85,7 @@ export default function PlayerDashboard({profile,googleConnected,steamId,organiz
  {wallet&&<p className={styles.walletNote}>{t('Кошелёк пока недоступен','Wallet currently unavailable')}</p>}
  <div className={styles.avatar} aria-hidden="true">{Array.from(profile.nickname||'?')[0]}</div>
  <h1 translate="no">{profile.nickname||t('Игрок','Player')}</h1>
- <small className={styles.status}><Shield size={16}/> {t('Проверка DEAF|HUB · нет данных','DEAF|HUB verification · unavailable')}</small>
+ <small className={styles.status}><Shield size={16}/> {t('Нет данных о проверке DEAF|HUB','No DEAF|HUB verification data')}</small>
  <div className={styles.roles}><strong><Trophy size={17}/> {siteOwner?t('Владелец','Owner'):organizer?t('Организатор','Organizer'):t('Игрок','Player')}</strong>
  {team&&<Link href="/team"><span className={styles.teamMark} aria-hidden="true">{Array.from(team.name.trim())[0]}</span>{team.name}</Link>}</div>
  <h2>{t('Аккаунты и контакты','Accounts and contacts')}</h2>

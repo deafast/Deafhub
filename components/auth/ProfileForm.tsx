@@ -68,7 +68,7 @@ export default function ProfileForm({ initial }: { initial: PlayerProfile }) {
         </select></label>
         <label className="text-sm">Telegram<input {...invalidProps('telegram')} className={field} name="telegram" defaultValue={initial.telegram} maxLength={33} placeholder="@username" autoComplete="off" /></label>
         <label className="text-sm">VK<input {...invalidProps('vk')} className={field} name="vk" defaultValue={initial.vk} maxLength={64} placeholder="username" autoComplete="off" /></label>
-        <p className="text-xs leading-relaxed text-white/50">{ru ? 'Контакты видны только вам. Указание имени не подтверждает владение аккаунтом и не открывает доступ в группы капитанов.' : 'Contacts are private. Entering a username does not verify account ownership or grant access to captain groups.'}</p>
+        <p className="text-xs leading-relaxed text-white/50">{ru ? 'Контакты видны только вам. Имя в этом поле не подтверждает, что аккаунт ваш, и не даёт доступ в группы капитанов.' : 'Only you can see these contacts. Adding a username does not prove you own the account or give you access to captain groups.'}</p>
         <Button type="submit" disabled={busy} className="h-12 rounded-2xl bg-primary text-background">{busy ? (ru ? 'Сохранение…' : 'Saving…') : (ru ? 'Сохранить профиль' : 'Save profile')}</Button>
         {message ? <p id={messageId} role={failed ? 'alert' : 'status'} className={failed ? 'text-sm text-red-300' : 'text-sm text-primary'}>{message}</p> : null}
     </form>;

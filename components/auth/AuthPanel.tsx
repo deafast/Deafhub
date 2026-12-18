@@ -10,7 +10,7 @@ import { useLanguageStore } from '@/store/useLanguageStore';
 import { Button } from '@/components/ui/button';
 
 const steamErrors = {
-    popup: ['Разрешите всплывающее окно для входа и нажмите ещё раз.', 'Allow the sign-in popup and try again.'],
+    popup: ['Разрешите всплывающие окна для сайта и нажмите кнопку Steam ещё раз.', 'Allow popups for this site and select the Steam button again.'],
     incomplete: ['Вход не завершён. Попробуйте ещё раз.', 'Sign-in was not completed. Please try again.'],
     verify: ['Не удалось проверить вход. Попробуйте ещё раз.', 'Could not verify sign-in. Please try again.'],
     start: ['Не удалось начать вход. Попробуйте ещё раз.', 'Could not start sign-in. Please try again.'],
@@ -108,7 +108,7 @@ export default function AuthPanel({ steamOnly = false }: { steamOnly?: boolean }
             </Button>
         </div>
         {busy ? <div role="status" className="flex items-center justify-between gap-2 text-xs text-white/60"><span>{ru ? 'Ожидание входа…' : 'Waiting for sign-in…'}</span><button type="button" onClick={() => { stopWaiting.current?.(); setBusy(false); }} className="text-primary hover:underline">{ru ? 'Отменить' : 'Cancel'}</button></div> : null}
-        {!steamEnabled ? <p className="text-xs text-white/50">{ru ? 'Вход через Steam пока настраивается.' : 'Steam sign-in is being configured.'}</p> : null}
+        {!steamEnabled ? <p className="text-xs text-white/50">{ru ? (steamOnly ? 'Привязка Steam сейчас недоступна.' : 'Вход через Steam сейчас недоступен. Можно войти по почте.') : (steamOnly ? 'Steam linking is currently unavailable.' : 'Steam sign-in is currently unavailable. You can sign in by email.')}</p> : null}
         {error ? <p role="alert" className="text-sm text-red-300">{steamErrors[error][ru ? 0 : 1]}</p> : null}
         {!steamOnly ? <>
             <div className="flex items-center gap-3 text-xs text-white/40"><span className="h-px flex-1 bg-white/10" /><span>{ru ? 'или' : 'or'}</span><span className="h-px flex-1 bg-white/10" /></div>

@@ -24,7 +24,7 @@ export default async function ProfileSettingsPage() {
         <div className="mt-8 rounded-3xl border border-white/10 bg-popover p-6 sm:p-8"><ProfileForm initial={initial} /></div>
         <section id="steam-account" className="mt-6 rounded-3xl border border-white/10 bg-popover p-6 sm:p-8">
             <h2 className="mb-4 text-lg font-semibold"><LocalizedText ru="Игровой аккаунт" en="Gaming account" /></h2>
-            {steamError ? <p role="alert"><LocalizedText ru="Не удалось проверить привязку Steam. Обновите страницу." en="Could not check the Steam connection. Reload the page." /></p>
+            {steamError ? <p role="alert"><LocalizedText ru="Не удалось узнать, привязан ли Steam. Обновите страницу." en="Could not check whether Steam is linked. Reload the page." /></p>
                 : steam?.steam_id ? <p className="text-sm text-primary"><LocalizedText ru="Steam привязан." en="Steam is connected." /></p>
                     : <AuthPanel steamOnly />}
         </section>

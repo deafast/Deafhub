@@ -19,11 +19,11 @@ const emailErrors = {
     rateLimit: ['Слишком много попыток. Повторите позже.', 'Too many attempts. Please try again later.'],
     address: ['Отправка писем на этот адрес пока недоступна в тестовой версии.', 'Email delivery to this address is not available in this preview yet.'],
     weak: ['Выберите более надёжный пароль.', 'Please choose a stronger password.'],
-    login: ['Не удалось войти. Проверьте почту, пароль и подтверждение адреса.', 'Could not sign in. Check your email, password and email confirmation.'],
+    login: ['Не удалось войти. Проверьте адрес и пароль. Если вы ещё не подтвердили почту, откройте ссылку из письма.', 'Could not sign in. Check your email address and password. If you have not confirmed your email yet, open the link in the confirmation email.'],
     request: ['Не удалось выполнить запрос. Повторите попытку позже.', 'Could not complete the request. Please try again later.'],
 } as const;
 const emailNotices = {
-    recovery: ['Если для этой почты доступно восстановление, вы получите письмо со ссылкой. Проверьте также папку «Спам».', 'If password recovery is available for this email, you will receive a link. Please also check spam.'],
+    recovery: ['Если для этого адреса доступно восстановление, ищите письмо со ссылкой в почте и в папке «Спам».', 'If password recovery is available for this address, look for the reset link in your inbox or spam folder.'],
     reset: ['Пароль изменён. Теперь можно войти с новым паролем.', 'Password updated. You can now sign in with your new password.'],
 } as const;
 
@@ -152,10 +152,10 @@ export default function EmailAuth({ reset = false, disabled = false, onPendingCh
     const newPassword = mode === 'signup' || mode === 'reset';
     const label = mode === 'signup' ? (ru ? 'Создать аккаунт' : 'Create account') : mode === 'forgot' ? (ru ? 'Отправить ссылку' : 'Send reset link') : mode === 'reset' ? (ru ? 'Сохранить пароль' : 'Save password') : (ru ? 'Войти' : 'Sign in');
     return <div className="grid gap-4">
-        {mode === 'forgot' ? <p className="text-sm leading-6 text-white/60">{ru ? 'Укажите почту аккаунта DeafHub. Отправим ссылку для создания нового пароля.' : 'Enter your DeafHub account email. We will send a password reset link.'}</p> : null}
-        {(mode === 'signup' || mode === 'forgot') ? <p className="text-xs leading-5 text-white/45">{ru ? 'Тестовая версия: отправка писем доступна только разрешённым адресам.' : 'Preview: emails can only be sent to approved addresses.'}</p> : null}
-        {mode === 'signup' ? <p className="text-sm text-white/60">{ru ? 'Создайте аккаунт DeafHub по электронной почте.' : 'Create your DeafHub account with email.'}</p> : null}
-        {reset && !canReset && !resetDone ? <p role="status" className="text-sm leading-6 text-white/60">{ru ? 'Для смены пароля откройте действующую ссылку из письма в браузере, где запросили восстановление.' : 'To reset your password, open a valid email link in the browser where you requested it.'}</p> : null}
+        {mode === 'forgot' ? <p className="text-sm leading-6 text-white/60">{ru ? 'Введите адрес, с которым вы зарегистрировались, чтобы запросить ссылку для смены пароля.' : 'Enter the email address you signed up with to request a password reset link.'}</p> : null}
+        {(mode === 'signup' || mode === 'forgot') ? <p className="text-xs leading-5 text-white/45">{ru ? 'В тестовой версии письма могут получать только разрешённые адреса.' : 'In the preview, only approved addresses can receive emails.'}</p> : null}
+        {mode === 'signup' ? <p className="text-sm text-white/60">{ru ? 'Введите почту и придумайте пароль от 12 символов.' : 'Enter your email and choose a password with at least 12 characters.'}</p> : null}
+        {reset && !canReset && !resetDone ? <p role="status" className="text-sm leading-6 text-white/60">{ru ? 'Откройте свежую ссылку из письма в том же браузере, где запросили смену пароля.' : 'Open the latest email link in the same browser where you requested the reset.'}</p> : null}
         {!resetDone ? <form onSubmit={submit} className="grid gap-4" aria-label={label}>
             {mode !== 'reset' ? <div className="grid gap-2">
                 <label htmlFor={`${id}-email`} className="text-sm text-white/75">{ru ? 'Электронная почта' : 'Email'}</label>
