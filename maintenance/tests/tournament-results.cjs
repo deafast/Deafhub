@@ -28,3 +28,30 @@ test('referee queue links a disputed BO3 report to its written decision form',as
  assert.match(serialized,/Принять счёт как судья/);
  await Renderer.act(async()=>view.unmount());
 });
+
+test('compact disputes reuse the match card and exclude resolved and own-match reports',async t=>{
+ const original=global.fetch;t.after(()=>{global.fetch=original;});
+ const self=uuid(1),a=uuid(2),b=uuid(3),c=uuid(4);
+ const matches=[{id:'open',a,b,status:'ready'},{id:'resolved',a,b,status:'finished'},{id:'own',a:c,b,status:'ready'}];
+ const reports=matches.map(m=>({id:m.id,match_id:m.id,is_current:true,result:{kind:'played',a:2,b:1},evidence:'Fixture '+m.id,decided_by:m.id==='resolved'?self:null}));
+ global.fetch=async url=>Response.json(url.includes('tournament-engine')?{state:{game:'cs2',matches}}:{
+  rules:{require_confirmation:true},referees:[],reports,captainEntries:[],userId:self,
+  confirmations:reports.map(r=>({report_id:r.id,entry_id:b,accepted:false,reason:'Fixture reason'})),
+ });
+ const Component=load('components/hub/TournamentResults.tsx').default;
+ let view;
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,{
+  id:uuid(20),owner:true,ru:false,locked:true,name:String,players:[{entry_id:c,user_id:self,nickname:'QA'}],disputesOnly:true,
+ }));});
+ t.after(async()=>Renderer.act(async()=>view.unmount()));
+ const choices=view.root.findAllByProps({'aria-pressed':false});
+ assert.equal(choices.length,1);
+ assert.match(JSON.stringify(choices[0].children.map(child=>typeof child==='string'?child:child.children)),/open/);
+ assert.equal(view.root.findAllByType('article').length,0);
+ await Renderer.act(async()=>choices[0].props.onClick());
+ assert.equal(view.root.findAllByType('article').length,1);
+ assert.equal(view.root.findAllByType('form').length,1);
+ const rendered=JSON.stringify(view.toJSON());
+ assert.match(rendered,/Fixture open|Accept score as referee/);
+ assert.doesNotMatch(rendered,/Fixture own|Fixture resolved|Assign referee/);
+});

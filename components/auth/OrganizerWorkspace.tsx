@@ -20,6 +20,7 @@ export default function OrganizerWorkspace({ siteOwner }: { siteOwner: boolean }
   <div className="grid gap-5 lg:grid-cols-[12rem_minmax(0,1fr)]">
    <nav aria-label={text('Разделы кабинета', 'Dashboard sections')} className="flex flex-wrap content-start gap-2 lg:flex-col">
     <a className={navLink} href="#organizer-tournaments">{text('Турниры', 'Tournaments')}</a>
+    <a className={navLink} href="#organizer-disputes">{text('Споры', 'Disputes')}</a>
     <a className={navLink} href="#organizer-rules">{text('Регламенты', 'Rules')}</a>
     {siteOwner && <a className={navLink} href="#organizer-access">{text('Доступы', 'Access')}</a>}
    </nav>

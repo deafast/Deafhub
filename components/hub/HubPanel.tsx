@@ -30,6 +30,7 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
  const [data,setData]=useState<HubData|null>(null);
  const [error,setError]=useState(''); const [notice,setNotice]=useState(false);
  const draftId=useId();
+ const [disputeTournament,setDisputeTournament]=useState('');
  const draftPanel=useRef<HTMLDetailsElement>(null);
  const [busy,setBusy]=useState(false); const [loading,setLoading]=useState(true); const [unauth,setUnauth]=useState(false);
  useEffect(()=>{
@@ -125,6 +126,8 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
  const visibleTournaments=filteredTournaments;
  const tournamentName=(id:string)=>data.tournaments.find(t=>t.id===id)?.title||'—';
  const teamName=(entryId:string)=>{const entry=data.entries.find(e=>e.id===entryId);return entry?.player_nickname||data.teams.find(t=>t.id===entry?.team_id)?.name||'—';};
+ const disputeEvents=organizerView?data.tournaments.filter(t=>canManage(t)&&data.engineIds.includes(t.id)):[];
+ const disputeEvent=disputeEvents.find(t=>t.id===disputeTournament);
  const status=(s:string)=>({pending:text('На проверке','Pending review'),approved:text('Допущена','Approved'),rejected:text('Отклонена','Rejected'),open:text('Регистрация открыта','Registration open'),closed:text('Регистрация закрыта','Registration closed'),finished:text('Завершён','Finished'),scheduled:text('Запланирован','Scheduled')}[s]||s);
  const localTime=(iso?:string|null)=>{
   if(section!=='tournaments'||!iso||!Number.isFinite(Date.parse(iso)))return '';
@@ -136,6 +139,14 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
  {canCreateDraft&&<button type="button" className={button+' min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'} aria-controls={draftId} onClick={openDraft}>{text('+ Создать турнир Dota 2','+ Create Dota 2 tournament')}</button>}
  </div>{error?<p role="alert" className="rounded-xl border border-red-400/30 p-4 text-red-300">{error==='Captain confirmations require tournament engine'?text('Для турнира с подтверждениями капитанов используйте сетку и протоколы матчей. Ручная запись результата недоступна.','Use the tournament bracket and match reports when captain confirmation is required. Manual result entry is unavailable.'):error==='Save your player nickname first'?text('Сначала сохраните игровой ник в настройках профиля.','Save your player nickname in profile settings first.'):error==='Roster size does not match tournament'?text('Проверьте размер состава в правилах турнира. Для соло 1×1 нужен один игрок.','Check the required roster size in the tournament rules. Solo 1×1 requires one player.'):section==='tournaments'&&error==='Registration closed'?text('Регистрация закрыта. Подать заявку уже нельзя.','Registration has closed. You can no longer apply.'):section==='tournaments'&&error==='Competition service unavailable'?text('Не удалось обновить список турниров. Обновите страницу.','Could not refresh the tournament list. Reload the page.'):error}</p>:null}{data.organizer?<p className="rounded-xl border border-primary/30 p-4 text-sm text-primary">{text('Аккаунт организатора: заявки и матчи находятся в разделе «Турниры».','Organizer account: entries and matches are in Tournaments.')}</p>:null}{notice?<p role="status" className="text-primary">{text('Сохранено.','Saved.')}</p>:null}
  {section==='teams'?<TeamsDirectory data={data} ru={ru} own={own} busy={busy} headingLevel={headingLevel===1?2:3} onSubmit={submit} onAction={mutate} onJoined={refreshCatalog} onExpired={expireSession}/>:null}
+ {section==='tournaments'&&organizerView&&<section id="organizer-disputes" className={card+' scroll-mt-24 space-y-3'}>
+ <h3 className="font-bold">{text('Матчи и результаты → Споры','Matches and results → Disputes')}</h3>
+ {disputeEvents.length?<label>{text('Турнир','Tournament')}<select className={field} value={disputeEvent?.id??''} onChange={e=>setDisputeTournament(e.target.value)}>
+ <option value="">{text('Выберите турнир','Choose a tournament')}</option>
+ {disputeEvents.map(t=><option key={t.id} value={t.id}>{t.title}</option>)}
+ </select></label>:<p>{text('Нет турниров с запущенной сеткой.','No tournaments have a launched bracket.')}</p>}
+ {disputeEvent&&<TournamentOperations key={disputeEvent.id} id={disputeEvent.id} owner={canManage(disputeEvent)} ru={ru} status={disputeEvent.status} locked entries={[]} name={teamName} onSaved={load} disputesOnly/>}
+ </section>}
  {section==='tournaments'?<>{organizerView&&<section id="organizer-rules" aria-labelledby="organizer-rules-title" className={card+' scroll-mt-24 space-y-3'}>
  <h3 id="organizer-rules-title" className="font-bold">{text('Регламенты','Rules')}</h3>
  {canCreateDraft&&<DotaCupDrafts ru={ru} onPublished={load} detailsRef={draftPanel} id={draftId}/>}
