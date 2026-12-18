@@ -9,10 +9,10 @@ for(const ru of [true,false])test(`history has honest date labels and zero score
 test('history links target exact tournament independently of global first-page selection',()=>{assert.equal(helpers.historyTournamentUrl('t/a'),'/tournaments?tournament=t%2Fa#tournament-t%2Fa');});
 let user=null,dbError=null,rows=[],calls=[];
 const client={auth:{getUser:async()=>({data:{user},error:null})},rpc:async(name,args)=>{calls.push({name,args});return {data:rows,error:dbError}}};
-const route=load('app/api/match-history/route.ts',{'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)}},'@/lib/supabase/server':{createClient:async()=>client},'@/lib/match-history-cursor':cursor});
+const route=load('app/api/match-history/route.ts',{'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)}},'@/lib/supabase/server':{createClient:async()=>client},'@/lib/match-history-cursor':cursor,'@/lib/tournament/fc-history-outcome':load('lib/tournament/fc-history-outcome.ts')});
 const req=query=>({nextUrl:new URL('https://preview.example/api/match-history'+query)});
 test('history API requires verified user and never accepts a target user argument',async()=>{calls=[];assert.equal((await route.GET(req('?user_id=foreign'))).status,401);assert.equal(calls.length,0);user={id:'me'};let response=await route.GET(req('?user_id=foreign'));assert.equal(response.status,200);assert.equal(calls[0].name,'hub_player_match_history');assert.equal(JSON.stringify(calls[0].args),JSON.stringify({before_at:null,before_key:null,page_size:20}));assert.equal(response.headers.get('cache-control'),'private, no-store');});
-test('history API uses lookahead and hides internal sort keys while preserving continuation',async()=>{rows=Array.from({length:21},(_,i)=>({...item,match_id:'m'+i,sort_at:value.at,sort_key:'k'+i}));const response=await route.GET(req(''));const body=await response.json();assert.equal(body.items.length,20);assert.ok(!('sort_key'in body.items[0]));assert.ok(!('sort_at'in body.items[0]));assert.equal(cursor.readHistoryCursor(body.nextCursor).key,'k19');calls=[];await route.GET(req('?cursor='+body.nextCursor));assert.equal(calls[0].args.before_key,'k19');assert.equal(calls[0].args.before_at,value.at);rows=[];assert.equal((await (await route.GET(req(''))).json()).nextCursor,null);});
+test('history API uses lookahead and hides internal sort keys while preserving continuation',async()=>{rows=Array.from({length:21},(_,i)=>({...item,match_id:'m'+i,game:'cs2',sort_at:value.at,sort_key:'k'+i}));const response=await route.GET(req(''));const body=await response.json();assert.equal(body.items.length,20);assert.ok(!('sort_key'in body.items[0]));assert.ok(!('sort_at'in body.items[0]));assert.equal(cursor.readHistoryCursor(body.nextCursor).key,'k19');calls=[];await route.GET(req('?cursor='+body.nextCursor));assert.equal(calls[0].args.before_key,'k19');assert.equal(calls[0].args.before_at,value.at);rows=[];assert.equal((await (await route.GET(req(''))).json()).nextCursor,null);});
 test('history API rejects invalid cursors before SQL and hides database errors',async()=>{calls=[];assert.equal((await route.GET(req('?cursor=bad'))).status,400);assert.equal(calls.length,0);dbError={message:'private table or connection secret'};const response=await route.GET(req(''));assert.equal(response.status,503);assert.ok(!(await response.text()).includes('secret'));dbError=null;});
 const React=require('react');const {renderToStaticMarkup}=require('react-dom/server');
 for(const ru of [true,false])test(`history loading screen is localized and refresh disabled RU=${ru}`,()=>{const Component=load('components/hub/MatchHistory.tsx',{'next/link':{__esModule:true,default:props=>React.createElement('a',props)},'@/store/useLanguageStore':{useLanguageStore:select=>select({language:ru?'ru':'en'})},'@/lib/match-history':helpers}).default;const html=renderToStaticMarkup(React.createElement(Component));assert.match(html,/role="status"/);assert.match(html,/disabled=""/);assert.match(html,ru?/Загрузка истории/:/Loading history/);});
@@ -30,4 +30,24 @@ for(const ru of [true,false])test(`history dates identify UTC and stay stable ac
    assert.ok(labels[0].endsWith('18:30:00 UTC'));
   }
  }finally{if(before===undefined)delete process.env.TZ;else process.env.TZ=before;}
+});
+test('FC outcomes use the authenticated roster and the finished bracket winner',async()=>{
+ const tid='cup', match={...item,game:'fc',tournament_id:tid,match_id:tid+'/U2.0',sort_key:'final',sort_at:value.at};
+ const helper=load('lib/tournament/fc-history-outcome.ts');
+ for(const [viewer,entries,expected] of [['a',['a'],'loss'],['b',['b'],'win'],['same-name',[],'neutral']]){
+  const calls=[];
+  const supabase={
+   auth:{getUser:async()=>({data:{user:{id:viewer}}})},
+   rpc:async()=>({data:[match],error:null}),
+   from(table){
+    const q={select:()=>q,eq:(key,v)=>(calls.push([key,v]),q),in:()=>q,then:resolve=>Promise.resolve({data:table==='hub_engines'?[{tournament_id:tid,state:{game:'fc',matches:[{id:'U2.0',status:'finished',a:'a',b:'b',winner:'b'}]}}]:entries.map(entry_id=>({entry_id})),error:null}).then(resolve)};
+    return q;
+   },
+  };
+  const api=load('app/api/match-history/route.ts',{'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)}},'@/lib/supabase/server':{createClient:async()=>supabase},'@/lib/match-history-cursor':cursor,'@/lib/tournament/fc-history-outcome':helper});
+  const payload=await (await api.GET(req('?user_id=other'))).json();
+  assert.equal(payload.items[0].outcome,expected);
+  assert.deepEqual(calls,[['user_id',viewer]]);
+  assert.equal(payload.items[0].entry_id,undefined);
+ }
 });

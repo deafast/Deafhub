@@ -1,4 +1,4 @@
-export type HistoryMatch={match_id:string;tournament_id:string;tournament_title:string;game:string;player_a:string;player_b:string;score_a:number|null;score_b:number|null;result_kind:string;penalties:{a:number;b:number}|null;confirmed_at:string|null;tournament_starts_at:string;scheduled_at:string|null;source:'manual'|'engine'};
+export type HistoryMatch={match_id:string;tournament_id:string;tournament_title:string;game:string;player_a:string;player_b:string;score_a:number|null;score_b:number|null;result_kind:string;penalties:{a:number;b:number}|null;confirmed_at:string|null;tournament_starts_at:string;scheduled_at:string|null;source:'manual'|'engine';outcome?:'win'|'loss'|'neutral'};
 export type HistoryPage={items:HistoryMatch[];nextCursor:string|null};
 export function historyDate(match:HistoryMatch,ru:boolean){
  const value=match.confirmed_at||match.scheduled_at||match.tournament_starts_at;
