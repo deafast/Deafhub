@@ -9,7 +9,7 @@ function load(path, imports, other={}){
  vm.runInNewContext(ts.transpileModule(fs.readFileSync(path,'utf8'),{fileName:path,compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,scope);
  return scope.exports;
 }
-function make({status='finished',result={kind:'played',a:1,b:0},user,game='dota2',size=5}={}){
+function make({status='finished',result={kind:'played',a:1,b:0},user,game='dota2',size=5,assignmentRole}={}){
  const stats={id:'12345',winner:'a',players:[{hero:1,items:[2]}],labels:['Public nickname']};
  const rows={
   hub_tournaments:[{id:tournament,game,roster_size:size,organizer_id:uuid(20)}],
@@ -18,14 +18,20 @@ function make({status='finished',result={kind:'played',a:1,b:0},user,game='dota2
   hub_entry_players:[{entry_id:a,user_id:captain}],
   hub_entries:[{tournament_id:tournament,id:a,status:'approved',team_id:uuid(7)}],
   hub_teams:[{id:uuid(7),captain_id:captain}],
-  hub_referees:[],hub_organizers:[],
+  hub_referees:assignmentRole==='referee'?[{tournament_id:tournament,user_id:user}]:[],
  };
- const db={rpc:async()=>({data:false,error:null}),from(name){let data=rows[name]??[];
+ if(assignmentRole){
+  stats.players=Array.from({length:10},()=>({hero:1,items:[2]}));
+  stats.labels=Array.from({length:10},(_,i)=>'Map player '+(i+1));
+  rows.hub_dota_maps.push({...rows.hub_dota_maps[0],match_id:'U1.1',dota_id:'12346'});
+ }
+ const db={rpc:async(name,args)=>({data:assignmentRole==='organizer'&&name==='hub_can_admin_tournament_as'&&args.actor===user&&args.tid===tournament,error:null}),from(name){let data=rows[name]??[],changes;
   const chain={select(){return chain;},eq(k,v){data=data.filter(x=>x[k]===v);return chain;},
    neq(k,v){data=data.filter(x=>x[k]!==v);return chain;},in(k,vs){data=data.filter(x=>vs.includes(x[k]));return chain;},
    order(){return chain;},maybeSingle(){return {data:data.at(0)??null};},
-   then(resolve){return Promise.resolve({data}).then(resolve);},
-   insert(){assert.fail('must not write this fixture');},update(){assert.fail('must not write this fixture');}
+   then(resolve){if(changes)data.forEach(row=>Object.assign(row,changes));return Promise.resolve({data}).then(resolve);},
+   insert(){assert.fail('must not insert into this fixture');},
+   update(values){assert.ok(assignmentRole&&name==='hub_dota_maps','only MVP fixtures allow updates');changes=values;return chain;}
   };return chain;}};
  const validator={parseDotaMatchId};
  const series=load('lib/tournament/dota-series.ts',{'./dota-import':validator});
@@ -39,7 +45,9 @@ function make({status='finished',result={kind:'played',a:1,b:0},user,game='dota2
   '@/lib/tournament/opendota.server':{fetchOpenDotaMatch:()=>assert.fail('unexpected provider call')},
  });
  const url=new URL('https://example.com/api/dota-match-import?tournament='+tournament+'&match=U1.0&manage=1');
- return {route,get:()=>route.GET({nextUrl:url}),post:payload=>route.POST({nextUrl:url,headers:new Headers({origin:url.origin}),json:async()=>({tournament,match:'U1.0',id:'12345',...payload})})};
+ const publicUrl=new URL(url);
+ publicUrl.searchParams.delete('manage');
+ return {route,maps:rows.hub_dota_maps,get:(manage=true)=>route.GET({nextUrl:manage?url:publicUrl}),post:payload=>route.POST({nextUrl:url,headers:new Headers({origin:url.origin}),json:async()=>({tournament,match:'U1.0',id:'12345',...payload})})};
 }
 test('public card requires a finished series matching the engine score and excludes claims and identity',async()=>{
  for(const fixture of [{status:'ready'},{result:{kind:'played',a:0,b:1}},{size:1},{game:'cs2'}]){
@@ -56,6 +64,35 @@ test('unrelated players cannot import; captains cannot assign MVP or approve sub
  const row=await (await make({user:captain,status:'ready'}).get()).json();
  assert.equal(row.captainEntry,a); assert.equal(row.judge,false);
  assert.equal((await make({user:captain,status:'ready'}).post({action:'claim',id:'12346',map:2,replacements:[{team:'a',outgoing:'1',incoming:'2',reason:'invalid actor'}]})).status,403);
+});
+
+test('MVP is optional and only assigned by officials to a player on the selected confirmed map',async()=>{
+ const user=uuid(21);
+ for(const assignmentRole of ['referee','organizer']){
+  const {get,post,maps}=make({user,assignmentRole});
+  const before=await (await get(false)).json();
+  assert.equal(before.maps.length,1);
+  assert.equal(before.maps[0].mvp,null);
+  const managed=await (await get()).json();
+  assert.equal(managed.claims[0].players.length,10);
+  assert.equal((await post({action:'mvp',id:'12346',player:0})).status,403);
+  assert.equal((await post({action:'mvp',player:10})).status,400);
+  assert.equal(maps[0].mvp_index,null);
+  assert.equal(maps[1].mvp_index,null);
+  const stats=maps[0].stats;
+  Object.assign(maps[0],{status:'review',stats:null});
+  assert.equal((await post({action:'mvp',player:0})).status,403);
+  Object.assign(maps[0],{status:'verified',stats});
+  assert.equal((await post({action:'mvp',player:0})).status,200);
+  assert.equal(maps[0].mvp_actor,user);
+  assert.equal(maps[1].mvp_index,null);
+  const after=await (await get(false)).json();
+  assert.equal(after.maps[0].id,'12345');
+  assert.equal(after.maps[0].mvp,0);
+ }
+ const outsider=make({user:uuid(99)});
+ assert.equal((await outsider.post({action:'mvp',player:0})).status,403);
+ assert.equal(outsider.maps[0].mvp_index,null);
 });
 
 test('map statistics can be reloaded after a failed read without posting a result', async t => {
