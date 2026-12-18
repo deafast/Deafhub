@@ -34,7 +34,8 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
  const [disputeTournament,setDisputeTournament]=useState('');
  const [attentionTournament,setAttentionTournament]=useState('');
  const [launchTournament,setLaunchTournament]=useState('');
- const [jump,setJump]=useState<{id:string;target:'operations'|'checkin'|'launch'}|null>(null);
+ const [scheduleTournament,setScheduleTournament]=useState('');
+ const [jump,setJump]=useState<{id:string;target:'operations'|'checkin'|'launch'|'schedule'}|null>(null);
  const draftPanel=useRef<HTMLDetailsElement>(null);
  const [busy,setBusy]=useState(false); const [loading,setLoading]=useState(true); const [unauth,setUnauth]=useState(false);
  useEffect(()=>{
@@ -55,15 +56,18 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
  useEffect(()=>{
   if(!jump||query||game!=='all')return;
   const event=document.getElementById('tournament-'+jump.id)?.querySelector<HTMLDetailsElement>('[data-tournament-body]');
-  const container=event?.querySelector<HTMLDetailsElement>(jump.target==='launch'?'[data-tournament-engine]':'[data-operations]');
+  const container=event?.querySelector<HTMLDetailsElement>((jump.target==='launch'||jump.target==='schedule')?'[data-tournament-engine]':'[data-operations]');
   if(!event||!container)return;
   event.open=true;
   container.open=true;
-  container.querySelector('summary')?.focus({preventScroll:true});
-  container.scrollIntoView({block:'start',behavior:'instant'});
+  const matches=jump.target==='schedule'?container.querySelector<HTMLDetailsElement>('[data-engine-matches]'):null;
+  if(matches)matches.open=true;
+  const target=matches??container;
+  target.querySelector('summary')?.focus({preventScroll:true});
+  target.scrollIntoView({block:'start',behavior:'instant'});
   if(jump.target!=='checkin')setJump(null);
  },[data,game,query,jump]);
- function openTournamentSection(id:string,target:'operations'|'checkin'|'launch'){
+ function openTournamentSection(id:string,target:'operations'|'checkin'|'launch'|'schedule'){
   setQuery('');
   setGame('all');
   setJump({id,target});
@@ -161,6 +165,15 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
   }
   openTournamentSection(id,task==='checkin'?'checkin':'operations');
  }
+ const scheduleEvent=managedEvents.find(t=>t.id===scheduleTournament);
+ const bracketExists=scheduleEvent&&data.engineIds.includes(scheduleEvent.id);
+ const timetable=scheduleEvent&&Array.isArray(data.matches)
+  ?data.matches.filter(m=>m.tournament_id===scheduleEvent.id):null;
+ const hasSchedule=timetable?.some(m=>Number.isFinite(Date.parse((m.engine_match?m.scheduled_at:m.starts_at)??'')));
+ const invalidSchedule=timetable?.some(m=>{
+  const date=m.engine_match?m.scheduled_at:m.starts_at;
+  return Boolean(date)&&!Number.isFinite(Date.parse(date!));
+ });
  const launchEvent=managedEvents.find(t=>t.id===launchTournament);
  const launchEntries=launchEvent?data.entries.filter(e=>e.tournament_id===launchEvent.id):[];
  const approvedForLaunch=launchEntries.filter(e=>e.status==='approved').length;
@@ -207,6 +220,18 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
  <button type="button" className={button+' min-h-11'} onClick={()=>openTournamentSection(launchEvent.id,'checkin')}>{text('Открыть check-in','Open check-in')}</button>
  <button type="button" className={button+' min-h-11'} onClick={()=>openTournamentSection(launchEvent.id,'launch')}>{text('Открыть этапы и сетку','Open stages and bracket')}</button>
  </div></>}
+ </section>}
+ {section==='tournaments'&&organizerView&&<section id="organizer-schedule" className={card+' scroll-mt-24 space-y-3'}>
+ <h3 className="font-bold">{text('Расписание и сетка','Schedule and bracket')}</h3>
+ {managedEvents.length?<label>{text('Турнир для расписания','Tournament for the schedule')}<select className={field} value={scheduleEvent?.id??''} onChange={e=>setScheduleTournament(e.target.value)}>
+ <option value="">{text('Выберите турнир','Choose a tournament')}</option>
+ {managedEvents.map(t=><option key={t.id} value={t.id}>{t.title}</option>)}
+ </select></label>:<p>{text('Нет доступных турниров.','No tournaments available.')}</p>}
+ {scheduleEvent&&<>
+ <p>{hasSchedule?text('Время матчей назначено.','Match times are scheduled.'):!timetable||invalidSchedule?text('Данные о расписании недоступны.','Schedule data is unavailable.'):text('Время матчей ещё не назначено.','No match times have been set.')}</p>
+ <p>{bracketExists?text('Сетка создана.','The bracket has been created.'):text('Сетка ещё не создана.','No bracket has been created yet.')}</p>
+ <button type="button" className={button+' min-h-11'} onClick={()=>openTournamentSection(scheduleEvent.id,bracketExists?'schedule':'launch')}>{bracketExists?text('Открыть расписание и сетку','Open schedule and bracket'):text('Открыть этапы и сетку','Open stages and bracket')}</button>
+ </>}
  </section>}
  {section==='tournaments'&&organizerView&&<section id="organizer-disputes" tabIndex={-1} className={card+' scroll-mt-24 space-y-3'}>
  <h3 className="font-bold">{text('Матчи и результаты → Споры','Matches and results → Disputes')}</h3>

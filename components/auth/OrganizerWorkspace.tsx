@@ -22,6 +22,7 @@ export default function OrganizerWorkspace({ siteOwner }: { siteOwner: boolean }
     <a className={navLink} href="#organizer-overview">{text('Обзор', 'Overview')}</a>
     <a className={navLink} href="#organizer-tournaments">{text('Турниры', 'Tournaments')}</a>
     <a className={navLink} href="#organizer-launch">{text('Check-in и запуск', 'Check-in and launch')}</a>
+    <a className={navLink} href="#organizer-schedule">{text('Расписание и сетка', 'Schedule and bracket')}</a>
     <a className={navLink} href="#organizer-disputes">{text('Споры', 'Disputes')}</a>
     <a className={navLink} href="#organizer-rules">{text('Регламенты', 'Rules')}</a>
     {siteOwner && <a className={navLink} href="#organizer-access">{text('Доступы', 'Access')}</a>}

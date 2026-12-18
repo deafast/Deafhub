@@ -261,3 +261,26 @@ test('organizer launch lists only managed tournaments and reports known launch b
  assert.match(messages,/Manually scheduled matches block bracket launch/);
  assert.match(messages,/server verifies all requirements/);
 });
+
+test('organizer schedule distinguishes match time from the tournament start',async t=>{
+ const original=global.fetch;
+ const data=hubFixture();
+ data.organizerGames=['cs2'];
+ data.engineIds=['event'];
+ data.tournaments.push({...data.tournaments[0],id:'foreign',title:'QA foreign',organizer_id:'other'});
+ data.matches=[{id:'m',engine_match:'M1',tournament_id:'event',status:'scheduled',starts_at:'2027-01-01T10:00:00Z',scheduled_at:null}];
+ global.fetch=async()=>Response.json(data);
+ t.after(()=>{global.fetch=original;});
+ const Component=panel(false);
+ let view;
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,{section:'tournaments',organizerView:true}));});
+ t.after(async()=>Renderer.act(async()=>view.unmount()));
+ const schedule=view.root.findByProps({id:'organizer-schedule'});
+ const selector=schedule.findByType('select');
+ assert.deepEqual(selector.findAllByType('option').map(option=>option.props.value),['','event']);
+ await Renderer.act(async()=>selector.props.onChange({target:{value:'event'}}));
+ const messages=JSON.stringify(schedule.findAllByType('p').map(node=>node.children));
+ assert.match(messages,/No match times have been set/);
+ assert.match(messages,/The bracket has been created/);
+ assert.doesNotMatch(messages,/2027|Match times are scheduled/);
+});
