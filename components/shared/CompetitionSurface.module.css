@@ -109,6 +109,8 @@
  }
 }
 @media(min-width:1100px){
+ .catalog [data-event-date],
+ .catalog [data-event-name] small,
  .eventTable time,
  .eventTable [data-event-status]{
   font-size:14px;
