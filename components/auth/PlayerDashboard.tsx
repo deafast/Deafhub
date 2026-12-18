@@ -5,8 +5,6 @@ import Image from 'next/image';
 import {openProviderWindow} from '@/lib/provider-window';
 import {Wallet,Pencil,ArrowUpRight,ChevronDown,Shield,Gamepad2,Trophy,Share2,Activity,Clock,TriangleAlert} from 'lucide-react';
 import MatchHistory from '@/components/hub/MatchHistory';
-import HubPanel from '@/components/hub/HubPanel';
-import OrganizerAssignment from './OrganizerAssignment';
 import SteamProfile from './SteamProfile';
 import {useLanguageStore} from '@/store/useLanguageStore';
 import type {PlayerProfile} from '@/lib/profile';
@@ -36,7 +34,7 @@ function usePrivateData<T>(path:string){
 export default function PlayerDashboard({profile,googleConnected,steamId,organizer=false,siteOwner=false,games:links=[]}:Props){
  const ru=useLanguageStore(s=>s.language==='ru');
  const t=(r:string,e:string)=>ru?r:e;
- const [active,setActive]=useState<'overview'|'history'|'organization'>('overview');
+ const [active,setActive]=useState<'overview'|'history'>('overview');
  const [game,select]=useState('');
  const hub=usePrivateData<HubData>('/api/hub');
  const history=usePrivateData<HistoryPage>('/api/match-history');
@@ -78,8 +76,9 @@ export default function PlayerDashboard({profile,googleConnected,steamId,organiz
  <div className={styles.inner}>
  <nav className={active==='overview'?styles.overviewTabs:undefined} aria-label={t('Профиль','Profile')}>
  {(['overview','history'] as const).map(key=><button key={key} aria-current={active===key?'page':undefined} onClick={()=>setActive(key)}>{key==='overview'?t('Обзор','Overview'):t('История матчей','Match history')}</button>)}
+ {canManage&&<Link className={styles.organizationTab} href="/profile/organization">{t('Организация','Organization')}</Link>}
  </nav>
- {active==='history'?<MatchHistory initialGame={game}/>:active==='organization'&&canManage?<>{siteOwner?<OrganizerAssignment ru={ru}/>:null}<HubPanel section="tournaments" organizerView/></>:<div className={styles.grid}>
+ {active==='history'?<MatchHistory initialGame={game}/>:<div className={styles.grid}>
  <section className={styles.identity}>
  <button className={styles.walletToggle} aria-expanded={wallet} onClick={()=>showWallet(!wallet)}><Wallet size={17}/>{t('Кошелёк','Wallet')}</button>
  {wallet&&<p className={styles.walletNote}>{t('Кошелёк пока недоступен','Wallet currently unavailable')}</p>}
@@ -98,7 +97,6 @@ export default function PlayerDashboard({profile,googleConnected,steamId,organiz
  <div className={styles.tools}><Link href="/profile/settings" aria-label={t('Редактировать профиль','Edit profile')}><Pencil size={16}/>{t('Профиль','Edit profile')}</Link>
  <button aria-label={t('Копировать ник','Copy nickname')} onClick={share}><Share2 size={16}/>{t('Копировать ник','Copy nickname')}</button></div>
  {shared&&<small role="status">{shared}</small>}
- {canManage&&<button className={styles.manage} onClick={()=>setActive('organization')}><Trophy size={20}/>{t('Организация','Organization')} <ArrowUpRight size={17}/></button>}
  </section>
  <div className={styles.center}>
  {hub.failed?failure(hub.reload):!data?<p role="status">{loading}</p>:null}

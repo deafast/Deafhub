@@ -88,7 +88,8 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
  };
  const games=<><option value="dota2">Dota 2</option><option value="cs2">CS2</option><option value="fc">EA Sports FC</option></>;
  const title={teams:text('Центр команд','Team center'),tournaments:text('Турниры','Tournaments'),matches:text('Матчи и результаты','Matches and results'),stats:text('Моя статистика DeafHub','My DeafHub statistics')}[section];
- const filteredTournaments=data?filterTournaments(data,game,query,own):[];
+ const canManage=(t:HubData['tournaments'][number])=>data!==null&&(data.siteOwner===true||(t.organizer_id===data.userId&&(data.organizerGames?.includes(t.game)??data.organizer)));
+ const filteredTournaments=data?filterTournaments(data,game,query,own).filter(t=>!organizerView||canManage(t)):[];
  const seasonCups=filteredTournaments.filter(t=>t.game==='dota2'&&t.roster_size===5&&/(?:сезон|season)\s+1\b/iu.test(t.title));
  const seasonCup=seasonCups.length===1?seasonCups[0]:undefined;
  const cupLabel=seasonCup?.status==='open'?text('Регистрация открыта','Registration open'):
@@ -110,8 +111,7 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
  const nonLiveMatches=section==='matches'&&!own?data.matches.filter(match=>match.status!=='live'):[];
  const myTeams=data.teams.filter(t=>data.members.some(m=>m.team_id===t.id&&m.user_id===data.userId));
  const ownIds=new Set(data.ownEntryIds);
- const canManage=(t:HubData['tournaments'][number])=>data.siteOwner===true||(t.organizer_id===data.userId&&(data.organizerGames?.includes(t.game)??data.organizer));
- const visibleTournaments=filteredTournaments.filter(t=>!organizerView||canManage(t));
+ const visibleTournaments=filteredTournaments;
  const tournamentName=(id:string)=>data.tournaments.find(t=>t.id===id)?.title||'—';
  const teamName=(entryId:string)=>{const entry=data.entries.find(e=>e.id===entryId);return entry?.player_nickname||data.teams.find(t=>t.id===entry?.team_id)?.name||'—';};
  const status=(s:string)=>({pending:text('На проверке','Pending review'),approved:text('Допущена','Approved'),rejected:text('Отклонена','Rejected'),open:text('Регистрация открыта','Registration open'),closed:text('Регистрация закрыта','Registration closed'),finished:text('Завершён','Finished'),scheduled:text('Запланирован','Scheduled')}[s]||s);

@@ -48,3 +48,37 @@ for(const game of ['cs2','fc'])for(const ru of [true,false])test(`game backdrop 
  assert.match(html,new RegExp('data-game-banner="'+game+'"'));assert.match(html,/gameHeader/);assert.match(html,/<button>Dota 2<\/button>/);assert.equal((html.match(/<strong>—<\/strong>/g)||[]).length,3);assert.doesNotMatch(html,/<table|season-01|dota2-deafhub-header/);
  if(game==='fc')assert.match(html,/EA Sports FC 27/);
 });
+
+test('organization route checks the current user and existing role before rendering',async()=>{
+ const code=fs.readFileSync('app/profile/organization/page.tsx','utf8');
+ assert.match(code,/hub_organizer_access/);
+ const cases=[
+  {user:null,redirect:'/sign-in'},
+  {data:{games:[]},redirect:'/profile'},
+  {data:{games:['unknown']},redirect:'/profile'},
+  {data:{games:['cs2']},error:new Error('unavailable'),redirect:'/profile'},
+  {data:{games:['dota2']},siteOwner:false},
+  {data:{games:['cs2']},siteOwner:false},
+  {data:{games:['fc']},siteOwner:false},
+  {data:{siteOwner:true},siteOwner:true},
+ ];
+ const Workspace=()=>null;
+ for(const item of cases){
+  let requests=0;
+  const page=load('app/profile/organization/page.tsx',{
+   'next/navigation':{redirect:path=>{throw new Error(path);}},
+   '@/components/auth/OrganizerWorkspace':{default:Workspace},
+   '@/lib/supabase/server':{createClient:async()=>({
+    auth:{getUser:async()=>({data:{user:item.user===null?null:{id:'qa'}}})},
+    rpc:async(name)=>{requests++;assert.equal(name,'hub_organizer_access');return {data:item.data,error:item.error};},
+   })},
+  }).default;
+  if(item.redirect)await assert.rejects(page(),{message:item.redirect});
+  else{
+   const component=await page();
+   assert.equal(component.type,Workspace);
+   assert.equal(component.props.siteOwner,item.siteOwner);
+  }
+  assert.equal(requests,item.user===null?0:1);
+ }
+});

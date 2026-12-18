@@ -17,7 +17,7 @@ export default async function ProfilePage() {
     const parsed = profileSchema.safeParse(data);
     const initial = parsed.success ? parsed.data : { nickname: '', region: 'europe' as const, telegram: '', vk: '' };
     const { data: steam } = await client.from('steam_accounts').select('steam_id').eq('user_id', user.id).maybeSingle();
-    const { data: organizerAccess } = await client.rpc('hub_organizer_access');
-    return <PlayerDashboard siteOwner={organizerAccess?.siteOwner===true} key={user.id} organizer={Boolean(organizerAccess?.games?.length)} steamId={steam?.steam_id || null} profile={initial} googleConnected={Boolean(user.identities?.some((identity) => identity.provider === 'google'))} />;
+    const { data: organizerAccess, error: organizerError } = await client.rpc('hub_organizer_access');
+    return <PlayerDashboard siteOwner={!organizerError&&organizerAccess?.siteOwner===true} key={user.id} organizer={!organizerError&&Array.isArray(organizerAccess?.games)&&organizerAccess.games.some((game:unknown)=>game==='dota2'||game==='cs2'||game==='fc')} steamId={steam?.steam_id || null} profile={initial} googleConnected={Boolean(user.identities?.some((identity) => identity.provider === 'google'))} />;
 }
 
