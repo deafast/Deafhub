@@ -37,6 +37,9 @@ export default function TournamentBracket({state,ru,name}:{state:State;ru:boolea
  {matches.map(m=>{const pos=positions.get(m.id)!;const win=destinations(m,'winner'),lose=destinations(m,'loser');return <article key={m.id} aria-label={`${titles[m.stage]} ${m.id}`} className="absolute w-[268px] rounded-2xl border border-white/15 bg-background p-3 text-sm" style={{left:pos.x,top:pos.y}}>
  <p className="mb-2 flex justify-between text-xs text-white/70"><span>{m.id}</span><span>{({waiting:t('Ожидает','Waiting'),ready:t('Готов','Ready'),finished:t('Завершён','Finished'),bye:'BYE',skipped:t('Не требуется','Not required')})[m.status]}</span></p>
  {([0,1]as const).map(i=>{const id=i===0?m.a:m.b;return <div key={i} className={`flex items-center justify-between gap-2 ${id&&m.winner===id?'font-bold text-primary':'text-white'}`}><span className="truncate" title={participant(m,i)}>{participant(m,i)}</span><span>{m.result?.kind==='played'?(i===0?m.result.a:m.result.b):'—'}</span></div>})}
+ {state.game==='fc'&&m.result?.kind==='played'&&m.result.penalties&&(
+  <p className="mt-1 text-xs text-white/80">{t('Пенальти','Penalties')} · {m.result.penalties.a} : {m.result.penalties.b}</p>
+ )}
  <p className="mt-2 text-xs text-white/70">{win.length?`${t('Победа','Win')} → ${win.join(', ')}`:m.winner&&state.champion===m.winner?t('Победитель турнира','Tournament winner'):''}{lose.length?` · ${t('Поражение','Loss')} → ${lose.join(', ')}`:m.stage==='lower'?` · ${t('Поражение → выбывание','Loss → eliminated')}`:''}</p>
  </article>})}
  </div></div></section>;
