@@ -60,7 +60,7 @@ export default function TournamentCheckin({id,owner,ru,locked,userId,players,ent
  <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="enabled" defaultChecked={w?.enabled??false}/>{text('Требовать check-in перед запуском','Require check-in before launch')}</label>
  <div className="grid gap-3 sm:grid-cols-2"><label>{text('Начало · UTC','Opens · UTC')}<input type="datetime-local" name="opens_at" className={field} defaultValue={w?.opens_at?.slice(0,16)||''}/></label><label>{text('Окончание · UTC','Closes · UTC')}<input type="datetime-local" name="closes_at" className={field} defaultValue={w?.closes_at?.slice(0,16)||''}/></label></div>
  <label className="block">{text('Причина изменения','Reason for change')}<input name="reason" className={field} required minLength={3} maxLength={500}/></label>
- <p className="text-sm text-white/70">{text('Изменение окна сбрасывает актуальность прежнего check-in. Отсутствие готовности блокирует запуск, но не создаёт автоматических поражений.','Changing the window invalidates earlier check-ins. Missing check-in blocks launch; it never creates automatic forfeits.')}</p>
+ <p className="text-sm text-white/70">{text('Если измените время, игрокам нужно будет отметиться заново. Пока не все допущенные игроки готовы, запуск недоступен. Автоматического поражения за пропуск check-in нет.','If you change the times, players must check in again. The tournament cannot start until every approved player has checked in. Missing check-in does not cause an automatic forfeit.')}</p>
  <button disabled={busy} className={button}>{text('Сохранить окно check-in','Save check-in window')}</button></form>:null}
  {entries.map(entry=>{
   const rows=data?.roster?.filter(player=>player.entry_id===entry.id)??[];

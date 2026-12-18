@@ -14,7 +14,7 @@ export default function DotaCupDrafts({ru,onPublished}:{ru:boolean;onPublished:(
   if(!client||busy)return;
   setBusy(true);setMessage('');
   try{await task(client);}
-  catch{setMessage(text('Не удалось выполнить действие. Проверьте права на Dota 2 и дату.','Could not complete the action. Check Dota 2 access and start time.'));}
+  catch{setMessage(text('Не удалось выполнить действие. Проверьте доступ к кубкам Dota 2. Если сохраняете черновик, проверьте дату и время UTC.','Could not complete the action. Check your access to Dota 2 cups. If you are saving a draft, check the date and time in UTC.'));}
   finally{setBusy(false);}
  }
  function save(event:FormEvent<HTMLFormElement>){
@@ -26,7 +26,7 @@ export default function DotaCupDrafts({ru,onPublished}:{ru:boolean;onPublished:(
    const {data,error}=await client.rpc('hub_save_dota_cup_draft',{draft_title:title,draft_rules:rules,draft_start:starts_at});
    if(error||!data)throw error;
    setDrafts(previous=>[{id:data,title,rules,starts_at},...previous]);
-   setMessage(text('Черновик сохранён. Проверьте его перед публикацией.','Draft saved. Review it before publishing.'));
+   setMessage(text('Черновик сохранён. Проверьте название, время и правила перед публикацией.','Draft saved. Check the title, time and rules before publishing.'));
   });
  }
  return <details className="space-y-3 rounded-xl border border-white/10 p-4">

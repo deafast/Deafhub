@@ -25,6 +25,6 @@ test('referee queue links a disputed BO3 report to its written decision form',as
  assert.equal(link.props.href,'#'+view.root.findByType('article').props.id);
  const serialized=JSON.stringify(view.toJSON());
  assert.match(serialized,/На проверке у судьи/);
- assert.match(serialized,/Принять протокол решением судьи/);
+ assert.match(serialized,/Принять счёт как судья/);
  await Renderer.act(async()=>view.unmount());
 });
