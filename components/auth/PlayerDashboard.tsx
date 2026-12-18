@@ -17,6 +17,7 @@ import SeasonRankingStatus from '@/components/hub/SeasonRankingStatus';
 import styles from './PlayerDashboard.module.css';
 
 type Game={id:string;name:string;verifiedRank?:string;verifiedPremier?:string;verifiedFaceit?:string};
+const gameNames=new Map([['dota2','Dota 2'],['cs2','Counter-Strike 2'],['fc','EA Sports FC']]);
 type Props={profile:PlayerProfile;googleConnected:boolean;steamId:string|null;organizer?:boolean;siteOwner?:boolean;games?:Game[]};
 function usePrivateData<T>(path:string){
  const [value,setValue]=useState<T|null>(null);
@@ -33,7 +34,6 @@ function usePrivateData<T>(path:string){
  return {value,failed,reload:()=>{setFailed(false);retry(n=>n+1)}};
 }
 export default function PlayerDashboard({profile,googleConnected,steamId,organizer=false,siteOwner=false,games:links=[]}:Props){
- const games=Array.from(new Map(links.filter(g=>g.id.trim()&&g.name.trim()).map(g=>[g.id,g])).values());
  const ru=useLanguageStore(s=>s.language==='ru');
  const t=(r:string,e:string)=>ru?r:e;
  const [active,setActive]=useState<'overview'|'history'|'organization'>('overview');
@@ -52,7 +52,13 @@ export default function PlayerDashboard({profile,googleConnected,steamId,organiz
  const ready=pending||scheduled?.[0];
  const current=data?.tournaments.find(t=>t.id===ready?.tournament_id)||mine[0];
  const url=current?'/tournaments?tournament='+encodeURIComponent(current.id)+'#tournament-'+encodeURIComponent(current.id):'';
- const selected=games.find(g=>g.id===game);
+ const gamesById=new Map(links.filter(g=>g.id.trim()&&g.name.trim()).map(g=>[g.id,g]));
+ // A confirmed DEAF|HUB result is evidence of activity, not an external account link.
+ for(const match of history.value?.items??[]){
+  const name=gameNames.get(match.game);
+  if(name&&!gamesById.has(match.game))gamesById.set(match.game,{id:match.game,name});
+ }
+ const games=[...gamesById.values()];
  const count=history.value?.items.filter(m=>m.game===game).length;
  const percent=stats?.matches?Math.round(stats.wins*100/stats.matches):null;
  const [shared,setShared]=useState('');
@@ -117,10 +123,12 @@ export default function PlayerDashboard({profile,googleConnected,steamId,organiz
  </div><div className={styles.lower}>{games.length>0&&<div className={styles.games}>
  {games.length>1&&<button className={styles.toggle} aria-expanded={expanded} onClick={()=>expand(!expanded)}><Gamepad2 size={21}/>{t('Мои игры','My games')}<b>{games.length}</b><ChevronDown size={18}/></button>}
  <div className={games.length===1||expanded?styles.open:styles.closed}>
- {games.map(g=><button key={g.id} aria-label={g.name} aria-pressed={game===g.id} onClick={()=>select(game===g.id?'':g.id)}>{g.id==='dota2'?<Image src="/branding/game-logos/dota2.png" width={112} height={22} style={{width:112,height:'auto'}} alt=""/>:<>{gameIcon(g.id)}{g.name}</>}<ChevronDown size={16}/></button>)}
- {selected&&<div>{game==='cs2'&&(selected.verifiedPremier||selected.verifiedFaceit)?<>{selected.verifiedPremier&&<p>Premier · {selected.verifiedPremier}</p>}{selected.verifiedFaceit&&<p>FACEIT · {selected.verifiedFaceit}</p>}</>:<p>{selected.verifiedRank||t('Ранг недоступен','Rank unavailable')}</p>}
- {count!==undefined&&<p>DEAF|HUB · {t('Матчей','Matches')}: {count}{history.value?.nextCursor?'+':''}</p>}
+ {games.map(g=><div key={g.id}>
+ <button aria-label={g.name} aria-expanded={game===g.id} onClick={()=>select(game===g.id?'':g.id)}>{g.id==='dota2'?<Image src="/branding/game-logos/dota2.png" width={112} height={22} style={{width:112,height:'auto'}} alt=""/>:<>{gameIcon(g.id)}{g.name}</>}<ChevronDown size={16}/></button>
+ {game===g.id&&<div>{g.id==='cs2'&&(g.verifiedPremier||g.verifiedFaceit)?<>{g.verifiedPremier&&<p>Premier · {g.verifiedPremier}</p>}{g.verifiedFaceit&&<p>FACEIT · {g.verifiedFaceit}</p>}</>:<p>{g.verifiedRank||t('Ранг недоступен','Rank unavailable')}</p>}
+ {count!==undefined&&(!history.value?.nextCursor||count>0)&&<p>DEAF|HUB · {t('Матчей','Matches')}: {count}{history.value?.nextCursor?'+':''}</p>}
  <button onClick={()=>setActive('history')}>{t('История матчей','Match history')}</button></div>}
+ </div>)}
  </div></div>}
  {series.length>1&&<div className={styles.chart}><small>{t('Подтверждённые матчи · накопительно','Confirmed matches · cumulative')}</small>
  <svg viewBox="0 0 260 110" role="img" aria-label={t('Число подтверждённых матчей по играм','Confirmed matches by game')}>

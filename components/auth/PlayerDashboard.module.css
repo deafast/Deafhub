@@ -18,7 +18,7 @@
 .roster{margin-top:10px;gap:6px}
 .roster span{width:36px;border:1px solid #a6b4c7}
 .inner nav button,.identity>a,.identity>button,.center section>a,.games button,.right section>:is(a,button){display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 12px;border-radius:10px;background:#ffffff0b;border:1px solid #ffffff19;font-weight:600;cursor:pointer}
-.inner nav button[aria-current],.games button[aria-pressed=true]{color:#39d6c1;border-color:#39d6c1}
+.inner nav button[aria-current],.games button[aria-expanded=true]{color:#39d6c1;border-color:#39d6c1}
 .stripProvider,.stripProvider a{display:grid;place-items:center;width:44px;height:44px;padding:0;border:none;background:none;position:relative}
 .stripProvider:has(>p){width:auto;height:auto}
 .stripProvider:has(img)::before{content:"";position:absolute;inset:6px;border-radius:8px;background:#ffffff0b;border:1px solid #ffffff20;pointer-events:none}
@@ -61,7 +61,7 @@
 .games .closed,.lower:empty{display:none}
 .games .toggle{display:flex}
 .games button svg:last-child{margin-left:auto}
-.games button[aria-pressed=true] svg:last-child,.games button[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.games button[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
 .chart:only-child{grid-column:1/-1}
 .chart{padding:12px;background:#ffffff06;border:1px solid #ffffff18;border-radius:10px;font-size:13px}
 .chart svg{width:100%;margin:12px auto}
