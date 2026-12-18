@@ -28,7 +28,7 @@ export default function BrandPreview() {
    </div>
    <div className={styles.brand}>
     <h1 id="home-title" className={styles.title}><Image src="/branding/approved-2026-10-28/wordmark-tagline.png" alt="DEAFHUB Esports Organization" width={610} height={115} preload className={styles.wordmark}/></h1>
-    <p className={styles.description}>{ru?'Турниры и сообщество игроков.':'Tournaments and a community of players.'}</p>
+    <p className={styles.description}>{ru?'Киберспортивные турниры для глухих и слабослышащих игроков.':'Esports tournaments for deaf and hard of hearing players.'}</p>
     <div className={styles.actions}>
      <Link href="/tournaments" className={styles.primary}>{ru?'Найти турнир':'Find a tournament'}</Link>
      <Link href="/team" className={styles.secondary}>{ru?'Найти команду':'Find a team'}</Link>
