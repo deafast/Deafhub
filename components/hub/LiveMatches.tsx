@@ -16,7 +16,7 @@ export default function LiveMatches({ matches, ru, teamName, tournamentName }: P
     <section aria-labelledby="live-match-heading" className={styles.section}>
       <h2 id="live-match-heading">{ru ? 'Матчи Live' : 'Live matches'}</h2>
       {activeMatches.length === 0 && (
-        <p className={styles.empty}>{ru ? 'Сейчас нет матчей со статусом Live.' : 'No matches are marked live right now.'}</p>
+        <p className={styles.empty}>{ru ? 'Сейчас нет матчей со статусом Live.' : 'No matches currently have Live status.'}</p>
       )}
       <div className={styles.cards}>
         {activeMatches.map(match => {
@@ -39,7 +39,7 @@ export default function LiveMatches({ matches, ru, teamName, tournamentName }: P
                 <strong>{teamName(match.entry_b)}</strong>
               </div>
               <div className={styles.footer}>
-                <span>{showMap ? `${ru ? 'Карта' : 'Map'} ${currentMap}${bestOf ? ` · BO${bestOf}` : ''}` : (ru ? 'Карта не указана' : 'Map unavailable')}</span>
+                <span>{showMap ? `${ru ? 'Карта' : 'Map'} ${currentMap}${bestOf ? ` · BO${bestOf}` : ''}` : (ru ? 'Номер карты пока неизвестен' : 'Current map is unavailable')}</span>
                 <Link href={`/tournaments?tournament=${id}#tournament-${id}`}>{ru ? 'Открыть турнир' : 'Open tournament'}</Link>
               </div>
             </article>

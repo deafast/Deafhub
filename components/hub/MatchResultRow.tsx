@@ -18,10 +18,10 @@ export default function MatchResultRow({footballScore,game,tournament,playerA,pl
    <p className="text-sm">{text('Голы','Goals')}</p>
    <strong className="text-3xl text-primary">{footballScore.a} : {footballScore.b}</strong>
    {shootout&&<p className="mt-2 text-sm">{text('Пенальти','Penalties')} · {shootout.a} : {shootout.b}</p>}
-  </div>:<strong className="whitespace-nowrap text-3xl text-primary sm:text-4xl">{score}</strong>}<strong className="break-words text-base sm:text-xl">{playerB}</strong></div>
+  </div>:dotaMatch?<div className="text-center"><p className="text-sm">{text('Счёт серии','Series score')}</p><strong className="whitespace-nowrap text-3xl text-primary sm:text-4xl">{score}</strong></div>:<strong className="whitespace-nowrap text-3xl text-primary sm:text-4xl">{score}</strong>}<strong className="break-words text-base sm:text-xl">{playerB}</strong></div>
   {winner&&<p className="break-words text-sm">{text('Победитель','Winner')} · {winner}</p>}
   <p className="text-sm text-[#9bb6c3]">{date}</p><p className="text-sm text-[#9bb6c3]">{text('Результат подтверждён на DeafHub.','Result confirmed on DeafHub.')}</p>
   {dotaMatch?<DotaImportedMatch {...dotaMatch} ru={ru} teamA={playerA} teamB={playerB}/>:null}
-  {!dotaMatch&&game!=='fc'?<div className="border-t border-white/10 pt-4 text-sm leading-6 text-[#9bb6c3]">{text('Сохранён счёт встречи. Герои, K/D/A, длительность и предметы из игры пока не импортируются.','The match score is recorded. Heroes, K/D/A, duration and in-game items are not imported yet.')}</div>:null}
+  {!dotaMatch&&game!=='fc'?<div className="border-t border-white/10 pt-4 text-sm leading-6 text-[#9bb6c3]">{text('Для этого матча доступен только подтверждённый счёт. Игровой статистики нет.','Only the confirmed score is available for this match. There are no in-game stats.')}</div>:null}
  </DialogContent></Dialog></article>;
 }
