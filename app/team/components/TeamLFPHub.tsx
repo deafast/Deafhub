@@ -1,9 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Search, Users, Trophy, Star, Shield, Zap, UserPlus } from 'lucide-react';
+import { Search, Users, Star, Shield, Zap, UserPlus } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { cn } from '@/lib/utils';
@@ -29,13 +28,12 @@ interface AgentData {
     role: string;
 }
 
-const PREMIUM_EASING = [0.2, 0.8, 0.2, 1] as any;
+const PREMIUM_EASING: [number, number, number, number] = [0.2, 0.8, 0.2, 1];
 
 export default function TeamLFPHub() {
     const { t } = useLanguageStore();
     const [gameMode, setGameMode] = useState<GameMode>('dota2');
 
-    const accentColor = gameMode === 'dota2' ? '#22D3EE' : '#FF7A18';
     const accentClass = gameMode === 'dota2' ? 'text-cyan-400' : 'text-orange-500';
     const borderAccent = gameMode === 'dota2' ? 'hover:border-cyan-400/30 hover:shadow-[0_0_20px_rgba(34,211,238,0.1)]' : 'hover:border-orange-500/30 hover:shadow-[0_0_20px_rgba(255,122,24,0.1)]';
     const accentBg = gameMode === 'dota2' ? 'bg-cyan-400' : 'bg-orange-500';

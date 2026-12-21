@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 
-import { Activity, Users, Play, Goal } from 'lucide-react';
+import { Users, Play, Goal } from 'lucide-react';
 import { Dialog, DialogContent, DialogTrigger, DialogTitle } from "@/components/ui/dialog";
 
 import { cn } from "@/lib/utils";

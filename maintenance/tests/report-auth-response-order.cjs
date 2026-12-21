@@ -1,3 +1,4 @@
+const requireHubModule=name=>name==='@/lib/tournament/open-disputes'?require('../../lib/tournament/open-disputes.ts'):require(name);
 const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),test=require('node:test'),assert=require('node:assert/strict');
 const React=require('react'),{create,act}=require('react-test-renderer');global.IS_REACT_ACT_ENVIRONMENT=true;
 const uid='00000000-0000-4000-8000-000000000001',entry='00000000-0000-4000-8000-000000000002';
@@ -10,7 +11,7 @@ for(const ru of [true,false])for(const expired of ['reports','engine'])test(`rep
   if(!refresh)return Response.json(engine?state:report);
   if(engine===(expired==='engine'))return new Response('Session expired',{status:401});
   signal=options.signal;return new Promise(resolve=>{finish=()=>resolve(Response.json(engine?state:report));});
- },require};
+ },require:requireHubModule};
  vm.runInNewContext(ts.transpileModule(fs.readFileSync('components/hub/TournamentResults.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,scope);
  let view;await act(async()=>{view=create(React.createElement(scope.exports.default,{id:uid,owner:false,ru,locked:true,name:()=> 'PRIVATE ENTRY',players:[]}));});
  assert.match(JSON.stringify(view.toJSON()),/PRIVATE CAPTAIN EVIDENCE/);refresh=true;

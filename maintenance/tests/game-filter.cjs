@@ -116,7 +116,7 @@ for(const ru of [true,false])test(`successful action does not report a saved cat
  global.fetch=async(url,init={})=>init.method==='POST'?Response.json({ok:true}):++gets===1?Response.json(hubFixture()):Response.json({error:'Unavailable'},{status:503});
  let view;await Renderer.act(async()=>{view=Renderer.create(React.createElement(panel(ru),{section:'tournaments'}));});
  await Renderer.act(async()=>{view.root.findAllByType('button').find(b=>caption(b)===(ru?'Допустить':'Approve')).props.onClick();});
- assert.match(JSON.stringify(view.toJSON()),/Competition service unavailable/);
+ assert.match(JSON.stringify(view.toJSON()),ru?/Не удалось обновить список турниров/:/Could not refresh the tournament list/);
  assert.doesNotMatch(JSON.stringify(view.toJSON()),/Сохранено\.|Saved\./);
  await Renderer.act(async()=>view.unmount());
 });

@@ -1,3 +1,4 @@
+const requireHubModule=name=>name==='@/lib/tournament/open-disputes'?require('../../lib/tournament/open-disputes.ts'):require(name);
 const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),test=require('node:test'),assert=require('node:assert/strict');
 const React=require('react'),{create,act}=require('react-test-renderer');global.IS_REACT_ACT_ENVIRONMENT=true;
 const uid='00000000-0000-4000-8000-000000000001';
@@ -9,7 +10,7 @@ for(const ru of [true,false])for(const kind of ['operations','checkin','results'
  const scope={exports:{},AbortController,FormData:class{constructor(values){this.values=values;}get(key){return this.values[key]??null;}},fetch:async(url,options={})=>{
   if(options.method==='POST')return ++posts===1?new Promise(resolve=>{finish=resolve;}):Response.json({saved:true});
   return Response.json(url.includes('tournament-engine')?{state:null}:data);
- },require:name=>imports[name]??require(name)};
+ },require:name=>imports[name]??requireHubModule(name)};
  vm.runInNewContext(ts.transpileModule(fs.readFileSync('components/hub/'+files[kind]+'.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,scope);
  let view;await act(async()=>{view=create(React.createElement(scope.exports.default,{id:uid,owner:true,ru,status:'open',locked:false,entries:[],players:[],userId:uid,policyVersion:null,name:()=> 'Team',onSaved:async()=>{}}));});
  if(kind==='operations')await act(async()=>view.root.findAllByType('button').find(n=>n.children.join('')===(ru?'Обновить':'Refresh')).props.onClick());

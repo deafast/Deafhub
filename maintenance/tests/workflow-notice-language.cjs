@@ -1,3 +1,4 @@
+const requireHubModule=name=>name==='@/lib/tournament/open-disputes'?require('../../lib/tournament/open-disputes.ts'):require(name);
 const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
 const test=require('node:test'),assert=require('node:assert/strict');
 const React=require('react'),{create,act}=require('react-test-renderer');
@@ -17,7 +18,7 @@ async function fixture(kind,ru,{pending=false,expired=false}={}){
  const scope={exports:{},AbortController,FormData:class{constructor(values){this.values=values;}get(key){return this.values[key]??null;}},fetch:async(url,options={})=>{
   if(options.method==='POST'){posts++;return pending?new Promise(resolve=>{finish=()=>resolve(response());}):response();}
   gets++;return Response.json(url.includes('tournament-engine')?{state:null}:data);
- },require:name=>['./TournamentCheckin','./TournamentResults','./TournamentAutoAdmission'].includes(name)?{__esModule:true,default:()=>null}:require(name)};
+ },require:name=>['./TournamentCheckin','./TournamentResults','./TournamentAutoAdmission'].includes(name)?{__esModule:true,default:()=>null}:requireHubModule(name)};
  const file='components/hub/'+({admission:'TournamentAutoAdmission',checkin:'TournamentCheckin',results:'TournamentResults',operations:'TournamentOperations'}[kind])+'.tsx';
  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,scope);
  const Component=scope.exports.default,props={id,ru,owner:true,locked:false,status:'open',entries:[],players:[],userId:id,policyVersion:null,name:()=> 'QA team',onSaved:async()=>{saved++;}};

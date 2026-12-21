@@ -3,7 +3,7 @@
 import React from 'react';
 import Image from 'next/image';
 import {
-    Trophy, TrendingUp, Medal, Flame, Crown, Clock, Target, Star, Zap, Terminal
+    Trophy, TrendingUp, Flame, Crown, Clock, Target, Star, Zap, Terminal
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogTrigger, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -126,7 +126,7 @@ export function DotaTournamentOverview() {
                 <div className="bg-zinc-800/20 border border-white/10 border-dashed rounded-2xl p-4 flex items-center justify-between backdrop-blur-xl relative group">
                     <div className="flex flex-col">
                         <span className="text-[9px] font-black text-red-500 uppercase tracking-widest mb-1">{t.dotaLadder.future_plan}</span>
-                        <h4 className="text-[10px] font-black text-white uppercase italic">5x5 CAPTAIN'S MODE</h4>
+                        <h4 className="text-[10px] font-black text-white uppercase italic">5x5 CAPTAIN&apos;S MODE</h4>
                     </div>
                     <div className="h-8 w-8 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center">
                         <Clock size={14} className="text-red-500" />
@@ -211,7 +211,7 @@ export function DotaTournamentOverview() {
 }
 
 // SUB-COMPONENTS
-function ModeCard({ title, image, stats, buttonText, accentColor }: any) {
+function ModeCard({ title, image, stats, buttonText, accentColor }: {title:string;image:string;stats:{games:number;winPoints:number;losePoints:number};buttonText:string;accentColor:string}) {
     const { t } = useLanguageStore();
 
     return (
@@ -255,7 +255,7 @@ function ModeCard({ title, image, stats, buttonText, accentColor }: any) {
     );
 }
 
-function StatIcon({ icon, label, value, color }: any) {
+function StatIcon({ icon, label, value, color }: {icon:React.ReactNode;label:string;value:string|number;color:string}) {
     return (
         <div className="flex items-center gap-3">
             <div className={cn("h-8 w-8 rounded-lg bg-zinc-900 border border-white/10 flex items-center justify-center shadow-xl", color)}>
@@ -269,7 +269,7 @@ function StatIcon({ icon, label, value, color }: any) {
     );
 }
 
-function PrizeIcon({ rank, value, color }: any) {
+function PrizeIcon({ value, color }: {rank:number;value:string;color:string}) {
     return (
         <div className={cn("flex items-center gap-2 p-1.5 px-3 border border-white/10 rounded-lg hover:scale-105 transition-all cursor-default shadow-md", color)}>
             <Trophy size={12} />
@@ -278,7 +278,7 @@ function PrizeIcon({ rank, value, color }: any) {
     );
 }
 
-function LargeMiniStat({ label, value, color, icon }: any) {
+function LargeMiniStat({ label, value, color, icon }: {icon:React.ReactNode;label:string;value:string|number;color:string}) {
     return (
         <div className="flex flex-col gap-1.5">
             <div className="flex items-center gap-2">

@@ -5,6 +5,11 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  // Test and maintenance tools deliberately use CommonJS. Keep the rule for app code.
+  {
+    files: ["maintenance/**/*.cjs", "scripts/**/*.cjs"],
+    rules: {"@typescript-eslint/no-require-imports": "off"},
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

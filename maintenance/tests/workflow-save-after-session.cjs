@@ -1,3 +1,4 @@
+const requireHubModule=name=>name==='@/lib/tournament/open-disputes'?require('../../lib/tournament/open-disputes.ts'):require(name);
 const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),test=require('node:test'),assert=require('node:assert/strict');
 const React=require('react'),{create,act}=require('react-test-renderer');global.IS_REACT_ACT_ENVIRONMENT=true;
 const uid='00000000-0000-4000-8000-000000000001',entry='00000000-0000-4000-8000-000000000002';
@@ -14,7 +15,7 @@ for(const ru of [true,false])for(const kind of ['operations','checkin','results'
   if(url.includes('tournament-engine'))return Response.json({state:null});
   if(++gets===2)return new Promise(resolve=>{finishGet=resolve;});
   return Response.json(data);
- },require:name=>['./TournamentCheckin','./TournamentResults','./TournamentAutoAdmission'].includes(name)?child:require(name)};
+ },require:name=>['./TournamentCheckin','./TournamentResults','./TournamentAutoAdmission'].includes(name)?child:requireHubModule(name)};
  vm.runInNewContext(ts.transpileModule(fs.readFileSync('components/hub/'+files[kind]+'.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,scope);
  let view;await act(async()=>{view=create(React.createElement(scope.exports.default,{id:uid,owner:kind!=='checkin',ru,status:'finished',locked:kind==='operations',userId:uid,players:[{entry_id:entry,user_id:uid,nickname:'Player'}],entries:[{id:entry,status:'approved'}],policyVersion:null,name:()=> 'PRIVATE ENTRY',onSaved:async()=>{saved++;}}));});
  const labels={operations:ru?'Обновить':'Refresh',checkin:ru?'Обновить готовность':'Refresh check-in',results:ru?'Обновить протоколы':'Refresh reports'};

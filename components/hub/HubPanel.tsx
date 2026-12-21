@@ -37,6 +37,7 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
  const [entryTournament,setEntryTournament]=useState('');
  const [scheduleTournament,setScheduleTournament]=useState('');
  const [jump,setJump]=useState<{id:string;target:'entries'|'checkin'|'launch'|'schedule'}|null>(null);
+ const handledJump=useRef<typeof jump>(null);
  const draftPanel=useRef<HTMLDetailsElement>(null);
  const [busy,setBusy]=useState(false); const [loading,setLoading]=useState(true); const [unauth,setUnauth]=useState(false);
  useEffect(()=>{
@@ -55,7 +56,7 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
  const [creationGame,setCreationGame]=useState('dota2');
  const [query,setQuery]=useState(''); const [game,setGame]=useGameFilter();
  useEffect(()=>{
-  if(!jump||query||game!=='all')return;
+  if(!jump||handledJump.current===jump||query||game!=='all')return;
   const event=document.getElementById('tournament-'+jump.id)?.querySelector<HTMLDetailsElement>('[data-tournament-body]');
   const container=event?.querySelector<HTMLDetailsElement>((jump.target==='launch'||jump.target==='schedule')?'[data-tournament-engine]':'[data-operations]');
   if(!event||!container)return;
@@ -66,7 +67,7 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
   const target=matches??container;
   target.querySelector('summary')?.focus({preventScroll:true});
   target.scrollIntoView({block:'start',behavior:'instant'});
-  if(jump.target==='launch'||jump.target==='schedule')setJump(null);
+  if(jump.target==='launch'||jump.target==='schedule')handledJump.current=jump;
  },[data,game,query,jump]);
  function openTournamentSection(id:string,target:'entries'|'checkin'|'launch'|'schedule'){
   setQuery('');

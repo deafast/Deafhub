@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 /**
  * Пружинная физика карточки без сторонних библиотек.
@@ -49,7 +49,7 @@ export function useCardPhysics<T extends HTMLElement>(
 ) {
   const ref = useRef<T | null>(null);
   const optsRef = useRef(options);
-  optsRef.current = options;
+  useLayoutEffect(() => { optsRef.current = options; }, [options]);
   /** true, если последний жест был перетаскиванием — чтобы подавить клик. */
   const draggedRef = useRef(false);
 

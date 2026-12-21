@@ -1,6 +1,7 @@
+const requireHubModule=name=>name==='@/lib/tournament/open-disputes'?require('../../lib/tournament/open-disputes.ts'):require(name);
 const {readFileSync}=require('node:fs');const vm=require('node:vm');const ts=require('typescript');const test=require('node:test');const assert=require('node:assert/strict');const React=require('react'),Renderer=require('react-test-renderer');
 global.IS_REACT_ACT_ENVIRONMENT=true;
-function load(file,imports={},exportName='default'){const code=ts.transpileModule(readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;const scope={exports:{},AbortController,setTimeout,clearTimeout,fetch:(...a)=>global.fetch(...a),require:name=>imports[name]||require(name)};vm.runInNewContext(code,scope);return scope.exports[exportName];}
+function load(file,imports={},exportName='default'){const code=ts.transpileModule(readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;const scope={exports:{},AbortController,setTimeout,clearTimeout,fetch:(...a)=>global.fetch(...a),require:name=>imports[name]||requireHubModule(name)};vm.runInNewContext(code,scope);return scope.exports[exportName];}
 const uid='00000000-0000-4000-8000-000000000001',entry='00000000-0000-4000-8000-000000000002';
 for(const ru of [true,false])for(const kind of ['checkin','results'])for(const json of [true,false])test(`${kind}: refresh after 401 removes private data and mutation controls RU=${ru} JSON=${json}`,async t=>{
  const original=global.fetch;t.after(()=>{global.fetch=original;});let expired=false;
