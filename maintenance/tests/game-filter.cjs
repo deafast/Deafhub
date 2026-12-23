@@ -26,7 +26,7 @@ for(const ru of [true,false])test(`game controls are accessible, all games suppo
 const Renderer=require('react-test-renderer');global.IS_REACT_ACT_ENVIRONMENT=true;
 const none={default:()=>null};
 function panel(ru,engine=none,teams=none,search='',globals={},fc=none){return load('components/hub/HubPanel.tsx',{
- 'next/link':{default:props=>React.createElement('a',props)},'./DotaDuelBanner':none,'./ProfileHonors':none,'./TournamentOverview':none,'./TournamentEngine':engine,'./TeamsDirectory':teams,'./FcRegistrationForm':fc,'./SeasonRankingStatus':none,'./DotaCupDrafts':none,'./OrganizerAttention':none,
+ 'next/link':{default:props=>React.createElement('a',props)},'./DotaDuelBanner':none,'./ProfileHonors':none,'./TournamentOverview':none,'./TournamentEngine':engine,'./TeamsDirectory':teams,'./FcRegistrationForm':fc,'./SeasonRankingStatus':none,'./DotaCupDrafts':none,'./Cs2TournamentDrafts':{default:()=>React.createElement('cs2-drafts')},'./OrganizerAttention':none,
  './MatchNotices':load('components/hub/MatchNotices.tsx',{'next/link':{default:props=>React.createElement('a',props)}}),'./DotaCupTile':none,'./LiveMatches':load('components/hub/LiveMatches.tsx',{'next/link':{default:props=>React.createElement('a',props)}}),
  './TournamentOperations':{default:props=>React.createElement('button',{onClick:()=>void props.onSaved().catch(()=>{})},'QA refresh'),ProfileAwards:()=>null},
  './GameFilter':{default:GameFilter,useGameFilter:()=>React.useState('all')},'@/lib/tournament-filters':filters,
@@ -339,18 +339,19 @@ test('organizer entries menu lists only tournaments the current organizer manage
  assert.equal(entries.findByType('button').children.join(''),'Open entries');
 });
 
-test('CS2 organizer sees the draft limit while a different game role does not',async t=>{
+test('the organizer cabinet shows CS2 drafts only to the owner or a CS2 organizer',async t=>{
  const original=global.fetch;
- let view;
  t.after(()=>{global.fetch=original;});
  const Component=panel(false);
- for(const game of ['cs2','fc']){
-  global.fetch=async()=>Response.json({...hubFixture(),organizerGames:[game]});
-  await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,{section:'tournaments',organizerView:true}));});
-  const html=JSON.stringify(view.toJSON());
-  assert.equal(html.includes('CS2 drafts cannot be saved yet.'),game==='cs2');
-  assert.doesNotMatch(html,/Create Dota 2 tournament|Save CS2 draft/);
-  await Renderer.act(async()=>view.unmount());
+ for(const [organizerGames,siteOwner,organizerView,expected] of [
+  [['cs2'],false,true,true],[['fc'],false,true,false],[[],true,true,true],
+  [[],false,true,false],[['cs2'],false,false,false],
+ ]){
+  global.fetch=async()=>Response.json({...hubFixture(),siteOwner,organizerGames,organizer:siteOwner||organizerGames.length>0});
+  let view;
+  await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,{section:'tournaments',organizerView}));});
+  try{assert.equal(view.root.findAllByType('cs2-drafts').length,Number(expected));}
+  finally{await Renderer.act(async()=>view.unmount());}
  }
 });
 
