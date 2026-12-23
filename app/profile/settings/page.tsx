@@ -2,6 +2,8 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import ProfileForm from '@/components/auth/ProfileForm';
+import SteamContactEmail from '@/components/auth/SteamContactEmail';
+import { isSteamSessionEmail } from '@/lib/steam/session-email';
 import { profileSchema } from '@/lib/profile';
 import LocalizedText from '@/components/shared/LocalizedText';
 
@@ -20,6 +22,9 @@ export default async function ProfileSettingsPage() {
         <p className="text-xs font-bold tracking-[0.3em] text-[#22D3EE]"><LocalizedText ru="НАСТРОЙКИ ПРОФИЛЯ" en="PROFILE SETTINGS" /></p>
         <h1 className="mt-3 text-3xl font-black sm:text-5xl"><LocalizedText ru="Настройки профиля" en="Profile settings" /></h1>
         <div className="mt-8 rounded-3xl border border-white/10 bg-[#0D131A] p-6 sm:p-8"><ProfileForm initial={initial} /></div>
+        {isSteamSessionEmail(user.email) && <div className="mt-6 rounded-3xl border border-white/10 bg-[#0D131A] p-6 sm:p-8">
+            <SteamContactEmail key={user.id} />
+        </div>}
         <Link href="/profile" className="mt-6 inline-block text-sm text-[#22D3EE]">← <LocalizedText ru="Личный кабинет" en="Player account" /></Link>
     </section>;
 }
