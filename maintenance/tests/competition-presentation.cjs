@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),React
 global.IS_REACT_ACT_ENVIRONMENT=true;
 const css={default:new Proxy({},{get:(_,key)=>key})};
 const link={default:({children,...props})=>React.createElement('a',props,children)};
-function load(file,imports={},other={}){const scope={exports:{},AbortController,...other,fetch:async()=>new Response(null,{status:503}),require:name=>name==="@/lib/steam/onboarding.server"?{previewParticipationBlock:async()=>null}:name==="@/components/auth/SteamParticipationNotice"?{default:()=>null}:name==="@/lib/steam/onboarding-path"?require("../test-support/steam-onboarding-path.cjs"):imports[name]||(name.endsWith('.css')?css:require(name))};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,scope);return scope.exports;}
+function load(file,imports={},other={}){const scope={exports:{},AbortController,...other,fetch:async()=>new Response(null,{status:503}),require:name=>name==="@/lib/steam/onboarding.server"?{previewParticipationBlock:async()=>null}:name==="@/components/auth/SteamParticipationNotice"?{default:()=>null}:name==="@/lib/steam/onboarding-path"?require("../test-support/steam-onboarding-path.cjs"):imports[name]||(name.endsWith('.css')?css:require(name))};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,scope);return scope.exports;}
 const Overview=load('components/hub/TournamentOverview.tsx',{'next/link':link}).default;
 const filters=load('lib/tournament-filters.ts');
 for(const ru of [true,false]){
@@ -18,9 +18,12 @@ for(const ru of [true,false]){
  test(`empty authenticated catalog shows zero counts and no imaginary table RU=${ru}`,()=>{
   const html=renderToStaticMarkup(React.createElement(Overview,{game:'all',data:{entries:[],matches:[]},tournaments:[],ru}));assert.equal((html.match(/<strong>0<\/strong>/g)||[]).length,3);assert.doesNotMatch(html,/<table/);
  });
- test(`profile overview keeps history and role boundaries RU=${ru}`,async()=>{
+ test(`profile Dota medal stays inside Dota and preserves history and role boundaries RU=${ru}`,async()=>{
   const none={default:()=>null};const C=load('components/auth/PlayerDashboard.tsx',{'@/lib/provider-window':{openProviderWindow:()=>{}},'next/link':link,'next/image':{default:p=>React.createElement('img',p)},'@/components/r3f/AvatarView':none,'@/components/hub/SeasonRankingStatus':none,'@/components/hub/TournamentOperations':{ProfileAwards:none.default},'./SteamProfile':none,'./OrganizerAssignment':none,'./AuthPanel':none,'@/components/hub/HubPanel':{default:p=>React.createElement('hub-test',p)},'@/components/hub/MatchHistory':{default:()=>React.createElement('history-test')},'@/store/useLanguageStore':{useLanguageStore:f=>f({language:ru?'ru':'en'})}}).default;
-  let view;await act(async()=>{view=create(React.createElement(C,{profile:{nickname:'<Owner>',region:'europe'},googleConnected:false,steamId:null}));});
+  let view;await act(async()=>{view=create(React.createElement(C,{profile:{nickname:'<Owner>',region:'europe'},googleConnected:false,steamId:null,
+   games:[{id:'cs2',name:'Counter-Strike 2',verifiedPremier:'Fixture Premier'},{id:'fc',name:'EA Sports FC'}],
+   dotaMedal:{tier:5,stars:3,observedAt:'2026-12-22T10:00:00.000Z'},
+  }));});
   try{
    assert.equal(view.root.findAllByType('hub-test').length,0);
    const buttons=view.root.findByType('nav').findAllByType('button');
@@ -30,6 +33,16 @@ for(const ru of [true,false]){
    assert.ok(links.some(n=>n.props.href==='/team'));
    assert.equal(links.find(n=>n.props.href==='/profile/settings').props['aria-label'],ru?'Редактировать профиль':'Edit profile');
    assert.doesNotMatch(JSON.stringify(view.toJSON()),/Организация|Organization|Deposit|Withdraw/);
+   const game=name=>view.root.findByProps({'aria-label':name});
+   await act(async()=>game('Dota 2').props.onClick());
+   assert.match(JSON.stringify(view.toJSON()),ru?/Легенда/:/Legend/);
+   assert.match(JSON.stringify(view.toJSON()),/OpenDota/);
+   assert.equal(view.root.findAllByType('time').some(n=>n.props.dateTime==='2026-12-22T10:00:00.000Z'),true);
+   await act(async()=>game('Counter-Strike 2').props.onClick());
+   assert.match(JSON.stringify(view.toJSON()),/Fixture Premier/);
+   assert.doesNotMatch(JSON.stringify(view.toJSON()),/OpenDota/);
+   await act(async()=>game('EA Sports FC').props.onClick());
+   assert.doesNotMatch(JSON.stringify(view.toJSON()),/OpenDota|Fixture Premier/);
    await act(async()=>buttons[1].props.onClick());
    assert.equal(view.root.findAllByType('history-test').length,1);
    await act(async()=>buttons[0].props.onClick());

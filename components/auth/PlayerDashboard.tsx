@@ -10,13 +10,18 @@ import {useLanguageStore} from '@/store/useLanguageStore';
 import type {PlayerProfile} from '@/lib/profile';
 import type {HubData} from '@/lib/hub-types';
 import type {HistoryPage} from '@/lib/match-history';
+import type {OpenDotaMedal} from '@/lib/tournament/opendota-medal.server';
 import {ProfileAwards} from '@/components/hub/TournamentOperations';
 import SeasonRankingStatus from '@/components/hub/SeasonRankingStatus';
 import styles from './PlayerDashboard.module.css';
 
 type Game={id:string;name:string;verifiedRank?:string;verifiedPremier?:string;verifiedFaceit?:string};
 const gameNames=new Map([['dota2','Dota 2'],['cs2','Counter-Strike 2'],['fc','EA Sports FC']]);
-type Props={profile:PlayerProfile;googleConnected:boolean;steamId:string|null;organizer?:boolean;siteOwner?:boolean;games?:Game[]};
+type Props={profile:PlayerProfile;googleConnected:boolean;steamId:string|null;organizer?:boolean;siteOwner?:boolean;games?:Game[];dotaMedal?:OpenDotaMedal|null};
+const dotaTiers = [
+ ['Рекрут','Herald'], ['Страж','Guardian'], ['Рыцарь','Crusader'], ['Герой','Archon'],
+ ['Легенда','Legend'], ['Властелин','Ancient'], ['Божество','Divine'], ['Титан','Immortal'],
+] as const;
 function usePrivateData<T>(path:string){
  const [value,setValue]=useState<T|null>(null);
  const [failed,setFailed]=useState(false);
@@ -31,7 +36,7 @@ function usePrivateData<T>(path:string){
  },[path,attempt]);
  return {value,failed,reload:()=>{setFailed(false);retry(n=>n+1)}};
 }
-export default function PlayerDashboard({profile,googleConnected,steamId,organizer=false,siteOwner=false,games:links=[]}:Props){
+export default function PlayerDashboard({profile,googleConnected,steamId,organizer=false,siteOwner=false,games:links=[],dotaMedal}:Props){
  const ru=useLanguageStore(s=>s.language==='ru');
  const t=(r:string,e:string)=>ru?r:e;
  const [active,setActive]=useState<'overview'|'history'>('overview');
@@ -51,6 +56,8 @@ export default function PlayerDashboard({profile,googleConnected,steamId,organiz
  const current=data?.tournaments.find(t=>t.id===ready?.tournament_id)||mine[0];
  const url=current?'/tournaments?tournament='+encodeURIComponent(current.id)+'#tournament-'+encodeURIComponent(current.id):'';
  const gamesById=new Map(links.filter(g=>g.id.trim()&&g.name.trim()).map(g=>[g.id,g]));
+ const dotaTier=dotaMedal&&dotaTiers[dotaMedal.tier-1];
+ if(dotaTier&&!gamesById.has('dota2'))gamesById.set('dota2',{id:'dota2',name:'Dota 2'});
  // A confirmed DEAF|HUB result is evidence of activity, not an external account link.
  for(const match of history.value?.items??[]){
   const name=gameNames.get(match.game);
@@ -123,7 +130,11 @@ export default function PlayerDashboard({profile,googleConnected,steamId,organiz
  <div className={games.length===1||expanded?styles.open:styles.closed}>
  {games.map(g=><div key={g.id}>
  <button aria-label={g.name} aria-expanded={game===g.id} onClick={()=>select(game===g.id?'':g.id)}>{g.id==='dota2'?<Image src="/branding/game-logos/dota2.png" width={112} height={22} style={{width:112,height:'auto'}} alt=""/>:<>{gameIcon(g.id)}{g.name}</>}<ChevronDown size={16}/></button>
- {game===g.id&&<div>{g.id==='cs2'&&(g.verifiedPremier||g.verifiedFaceit)?<>{g.verifiedPremier&&<p>Premier · {g.verifiedPremier}</p>}{g.verifiedFaceit&&<p>FACEIT · {g.verifiedFaceit}</p>}</>:<p>{g.verifiedRank||t('Ранг недоступен','Rank unavailable')}</p>}
+ {game===g.id&&<div>{g.id==='dota2'&&dotaMedal&&dotaTier?<p>
+ <strong>{dotaTier[ru?0:1]}{dotaMedal.stars>0&&<>{' '}<span aria-label={t('Звёзды','Stars')}>{dotaMedal.stars} ★</span></>}</strong><br/>
+ {t('Медаль по данным OpenDota от','OpenDota medal as of')}{' '}
+ <time dateTime={dotaMedal.observedAt}>{new Intl.DateTimeFormat(ru?'ru-RU':'en-GB',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(dotaMedal.observedAt))}</time>
+ </p>:g.id==='cs2'&&(g.verifiedPremier||g.verifiedFaceit)?<>{g.verifiedPremier&&<p>Premier · {g.verifiedPremier}</p>}{g.verifiedFaceit&&<p>FACEIT · {g.verifiedFaceit}</p>}</>:<p>{g.verifiedRank||t('Ранг недоступен','Rank unavailable')}</p>}
  {count!==undefined&&(!history.value?.nextCursor||count>0)&&<p>DEAF|HUB · {t('Матчей','Matches')}: {count}{history.value?.nextCursor?'+':''}</p>}
  <button onClick={()=>setActive('history')}>{t('История матчей','Match history')}</button></div>}
  </div>)}
