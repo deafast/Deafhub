@@ -143,3 +143,87 @@ test('map inventory distinguishes empty, unknown and partial slots while keeping
  assert.equal(rows[1][4],'No data');
  assert.equal(rows[5][4],'Blink Dagger · incomplete data');
 });
+
+test('Dota waiting maps retry only with permission and recover after a transient POST failure',async t=>{
+ const React=require('react'), Renderer=require('react-test-renderer');
+ global.IS_REACT_ACT_ENVIRONMENT=true;
+ let now=1_800_000_000_000, sequence=0;
+ const timers=new Map();
+ const requests=[];
+ const pending=(next)=>({maps:[],captain:true,claims:[{id:'123',number:1,status:'waiting',next}]});
+ let response=pending(new Date(now).toISOString()), failPost=false, failRead=false;
+ const Component=load('components/hub/DotaImportedMatch.tsx',{},{
+  URLSearchParams,AbortController,Date:{now:()=>now,parse:Date.parse},
+  setTimeout:(fn,delay=0)=>{timers.set(++sequence,{fn,delay});return sequence;},
+  clearTimeout:id=>timers.delete(id),
+  fetch:async(url,options)=>{
+   requests.push({url,method:options.method??'GET',signal:options.signal});
+   if(!options.method&&failRead){failRead=false;return Response.json({}, {status:503});}
+   if(options.method==='POST'&&failPost){failPost=false;throw Error('Network failed');}
+   return Response.json(response);
+  },
+ }).default;
+ const props={tournament,match:'U1.0',ru:false,teamA:'A',teamB:'B'};
+ let view;
+ t.after(async()=>Renderer.act(async()=>view.unmount()));
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,props));});
+ const toggle=async open=>Renderer.act(async()=>view.root.findByType('details').props.onToggle({currentTarget:{open}}));
+ const tick=async delay=>{
+  const task=[...timers].find(([,timer])=>timer.delay===delay);
+  assert.ok(task,'Expected timer at '+delay);
+  timers.delete(task[0]);
+  now+=delay;
+  await Renderer.act(async()=>task[1].fn());
+ };
+ const text=()=>JSON.stringify(view.toJSON());
+ response={...response,captain:false};
+ await toggle(true);
+ await tick(0);
+ assert.equal(timers.size,0);
+ assert.deepEqual(requests.map(r=>r.method),['GET']);
+ await toggle(false);
+
+ response=pending('invalid');
+ await toggle(true);
+ await tick(0);
+ assert.equal(timers.size,0);
+ assert.match(text(),/next check time is unavailable/);
+ response=pending(new Date(now+3_000_000_000).toISOString());
+ await Renderer.act(async()=>view.root.findByProps({children:'Check statistics'}).props.onClick());
+ assert.equal(requests.filter(r=>r.method==='POST').length,1);
+ assert.deepEqual([...timers.values()].map(timer=>timer.delay),[2_147_483_647]);
+ await tick(2_147_483_647);
+ assert.equal(requests.filter(r=>r.method==='POST').length,1);
+ assert.equal(timers.size,1);
+
+ response=pending(new Date(now).toISOString());
+ await Renderer.act(async()=>view.update(React.createElement(Component,{...props,match:'U1.1'})));
+ assert.equal(timers.size,1);
+ assert.ok(requests.at(-1).signal.aborted);
+ await tick(0);
+ assert.equal(requests.at(-1).method,'GET');
+ assert.match(requests.at(-1).url,/match=U1.1/);
+ failPost=true;
+ await tick(3000);
+ assert.match(text(),/Could not complete the action/);
+ assert.equal(timers.size,1);
+ response={maps:[],captain:true};
+ failRead=true;
+ await tick(30_000);
+ assert.match(text(),/Could not load map statistics/);
+ await tick(30_000);
+ assert.equal(requests.at(-1).method,'GET');
+ assert.doesNotMatch(text(),/Could not load map statistics/);
+ assert.equal(requests.filter(r=>r.method==='POST').length,3);
+ assert.doesNotMatch(text(),/Could not complete the action/);
+ assert.equal(timers.size,0);
+
+ response=pending(new Date(now).toISOString());
+ await toggle(false);
+ await toggle(true);
+ await tick(0);
+ assert.equal(timers.size,1);
+ await toggle(false);
+ assert.equal(timers.size,0);
+ assert.ok(requests.at(-1).signal.aborted);
+});

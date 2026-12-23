@@ -15,12 +15,27 @@ function inventory(player:MapStats['players'][number],ru:boolean){
 type Data={maps:MapStats[];captain?:boolean;captainEntry?:string;judge?:boolean;closed?:boolean;bestOf?:number;series?:{status:string;a:number;b:number};claims?:Claim[]};
 const endpoint='/api/dota-match-import';
 const controls='min-h-11 rounded-lg border border-white/20 px-3 text-sm';
-export default function DotaImportedMatch({tournament,match,ru,teamA,teamB,manage=false,refreshKey,onFinalize}:{
+type Props={
  tournament:string;match:string;ru:boolean;teamA:string;teamB:string;manage?:boolean;refreshKey?:number;onFinalize?:(a:number,b:number)=>void;
-}){
- const [open,setOpen]=useState(false),[data,setData]=useState<Data|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[id,setId]=useState('');
+};
+const retryBackoff=30_000;
+const maxTimerDelay=2_147_483_647;
+
+export default function DotaImportedMatch(props:Props){
+ const [open,setOpen]=useState(false);
+ const {tournament,match,ru,manage}=props;
+ return <details onToggle={e=>setOpen(e.currentTarget.open)} className="mt-3 border-t border-white/10 pt-2">
+  <summary className="cursor-pointer text-sm text-primary">{ru?'Карты Dota 2 и статистика':'Dota 2 maps and stats'}</summary>
+  {open&&<ImportedMaps key={JSON.stringify([tournament,match,Boolean(manage)])} {...props}/>}
+ </details>;
+}
+
+function ImportedMaps({tournament,match,ru,teamA,teamB,manage=false,refreshKey,onFinalize}:Props){
+ const [data,setData]=useState<Data|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[id,setId]=useState('');
  const [reported,setReported]=useState(false),[subCount,setSubCount]=useState(1);
  const [loadError,setLoadError]=useState(false);
+ const [retryAfter,setRetryAfter]=useState(0);
+ const [retryDenied,setRetryDenied]=useState(false);
  const controller=useRef<AbortController|null>(null), posting=useRef(false);
  const text=(r:string,e:string)=>ru?r:e;
  const query=new URLSearchParams({tournament,match,...(manage?{manage:'1'}:{})}).toString();
@@ -29,16 +44,19 @@ export default function DotaImportedMatch({tournament,match,ru,teamA,teamB,manag
   setLoadError(false);
   try{
    const r=await fetch(endpoint+'?'+query,{cache:'no-store',signal});
+   if(r.status===401||r.status===403){
+    if(!signal.aborted){setData(null);setError(r.status===401?'sign_in':'forbidden');}
+    return;
+   }
    if(!r.ok)throw Error('unavailable');
    const d=await r.json();if(!signal.aborted){setData(d);setError('');}
-  }catch{if(!signal.aborted)setLoadError(true);}
+  }catch{if(!signal.aborted){setLoadError(true);setRetryAfter(Date.now()+retryBackoff);}}
  },[query]);
  useEffect(()=>{
-  if(!open)return;
   const abort=new AbortController();controller.current=abort;
   const start=setTimeout(()=>void load(abort.signal),0);
   return()=>{clearTimeout(start);abort.abort();if(controller.current===abort)controller.current=null;};
- },[open,load,refreshKey]);
+ },[load,refreshKey]);
  const post=useCallback(async(payload:Record<string,unknown>,report=false)=>{
   if(posting.current)return false;
   const abort=controller.current;if(!abort||abort.signal.aborted)return false;
@@ -46,18 +64,41 @@ export default function DotaImportedMatch({tournament,match,ru,teamA,teamB,manag
   try{
    const r=await fetch(report?'/api/tournament-results':endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify(report?payload:{...payload,tournament,match}),signal:abort.signal});
-   if(!r.ok){const d=await r.json();throw Error(d.error??'unavailable');}
-   await load(abort.signal);return true;
+   if(abort.signal.aborted)return false;
+   if(!r.ok){
+    if(payload.action==='retry'&&(r.status===401||r.status===403))setRetryDenied(true);
+    const d=await r.json();
+    throw Error(d.error??'unavailable');
+   }
+   await load(abort.signal);
+   return !abort.signal.aborted;
   }catch(e){if(!abort.signal.aborted)setError(e instanceof Error?e.message:'unavailable');return false;}
-  finally{posting.current=false;setBusy(false);}
+  finally{
+   posting.current=false;
+   if(controller.current){
+    if(payload.action==='retry'&&!abort.signal.aborted)setRetryAfter(Date.now()+retryBackoff);
+    setBusy(false);
+   }
+  }
  },[load,tournament,match]);
- const waiting=!data?.closed?data?.claims?.find(x=>x.status==='waiting'):undefined;
+ const waiting=!data?.closed&&(data?.captain||data?.judge)?data.claims?.find(x=>x.status==='waiting'):undefined;
+ const nextAttempt=Date.parse(waiting?.next??'');
  useEffect(()=>{
-  if(!open||!waiting)return;
-  const time=Math.max(3000,Date.parse(waiting.next)-Date.now()+1000);
-  const timer=setTimeout(()=>void post({action:'retry',id:waiting.id}),time);
+  if(!waiting||busy||retryDenied||(!loadError&&!Number.isFinite(nextAttempt)))return;
+  const due=Math.max(Date.now()+3000,loadError?0:nextAttempt+1000,retryAfter);
+  let timer:ReturnType<typeof setTimeout>;
+  function schedule(){
+   timer=setTimeout(()=>{
+    if(Date.now()<due)schedule();
+    else if(loadError){
+     const request=controller.current;
+     if(request)void load(request.signal);
+    }else if(waiting)void post({action:'retry',id:waiting.id});
+   },Math.min(maxTimerDelay,Math.max(0,due-Date.now())));
+  }
+  schedule();
   return()=>clearTimeout(timer);
- },[waiting,open,post]);
+ },[waiting,busy,loadError,nextAttempt,load,post,retryAfter,retryDenied]);
  async function claim(event:FormEvent<HTMLFormElement>){
   event.preventDefault();
   const values=new FormData(event.currentTarget);
@@ -71,12 +112,11 @@ export default function DotaImportedMatch({tournament,match,ru,teamA,teamB,manag
   already_used:text('Этот Match ID или номер карты уже занят.','This Match ID or map slot is already claimed.'),
   invalid:text('Проверьте Match ID и поля замены.','Check the Match ID and substitution fields.'),
   forbidden:text('Для этого действия нет доступа.','This action is not available to your role.'),
+  sign_in:text('Войдите снова, чтобы продолжить импорт.','Sign in again to continue importing.'),
   map_order:text('Сначала закончите предыдущую карту.','Finish processing the preceding map first.'),
   roster_mismatch:text('Состав или замена не совпадают.','Roster or replacement does not match.'),
  };
- return <details onToggle={e=>setOpen(e.currentTarget.open)} className="mt-3 border-t border-white/10 pt-2">
-  <summary className="cursor-pointer text-sm text-primary">{text('Карты Dota 2 и статистика','Dota 2 maps and stats')}</summary>
-  {open&&<div className="mt-3 space-y-3">
+ return <div className="mt-3 space-y-3">
    {error&&<p role="alert" className="text-sm text-red-300">{errors[error]??text('Не удалось выполнить действие. Повторите попытку.','Could not complete the action. Try again.')}</p>}
    {loadError&&<div className="space-y-2">
     <p role="alert" className="text-sm text-red-300">{text('Не удалось загрузить статистику карт.','Could not load map statistics.')}</p>
@@ -97,6 +137,12 @@ export default function DotaImportedMatch({tournament,match,ru,teamA,teamB,manag
      <tbody>{map.players.map((p,i)=><tr key={i}><td>{map.labels[i]||text('Игрок','Player')}</td><td>{p.side==='radiant'?'Radiant':'Dire'}</td><td>{p.heroName??p.hero??'—'}</td><td>{[p.kills,p.deaths,p.assists].map(v=>v??'—').join('/')}</td><td>{inventory(p,ru)}</td></tr>)}</tbody>
     </table></div>
    </section>)}
+   {waiting&&!loadError&&!retryDenied&&<div className="flex flex-wrap items-center gap-2">
+    <p role="status" className="text-sm text-white/60">{Number.isFinite(nextAttempt)
+     ?text('Ожидаем статистику. Проверим автоматически.','Waiting for statistics. We’ll check automatically.')
+     :text('Время следующей проверки неизвестно. Проверьте вручную.','The next check time is unavailable. Check manually.')}</p>
+    <button className={controls} type="button" disabled={busy} onClick={()=>void post({action:'retry',id:waiting.id})}>{text('Проверить статистику','Check statistics')}</button>
+   </div>}
    {data?.claims?.map(c=><div key={c.id} className="flex flex-wrap items-center gap-2 text-sm"><span>{text('Карта','Map')} {c.number} · {c.id} · {c.status==='verified'?text('Состав и итог сверены','Roster and result verified'):c.status==='waiting'?text('Ожидаем статистику','Waiting for statistics'):text('Требуется проверка судьёй','Review required')}</span>
     {data.judge&&c.status==='review'&&!data.closed&&<button className={controls} type="button" disabled={busy} onClick={()=>void post({action:'discard',id:c.id})}>{text('Снять заявку на импорт','Release map slot')}</button>}
     {data.judge&&c.status==='verified'&&<label>MVP DeafHub <select className={controls} disabled={busy} value={c.mvp??''} onChange={e=>{if(e.target.value!=='')void post({action:'mvp',id:c.id,player:Number(e.target.value)});}}>
@@ -122,6 +168,5 @@ export default function DotaImportedMatch({tournament,match,ru,teamA,teamB,manag
     </div>)}{subCount<10&&<button type="button" className={controls} onClick={()=>setSubCount(n=>n+1)}>{text('Добавить замену','Add substitution')}</button>}</details>}
     <button className={controls} disabled={busy}>{text('Загрузить из Dota 2','Import from Dota 2')}</button>
    </form>}
-  </div>}
- </details>;
+ </div>;
 }
