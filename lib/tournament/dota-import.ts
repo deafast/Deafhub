@@ -2,7 +2,14 @@ const steamBase = BigInt('76561197960265728');
 const hiddenAccount = BigInt('4294967295');
 type Side = 'radiant' | 'dire';
 type Team = 'a' | 'b';
-type Stat = { accountId: string; side: Side; hero: number | null; kills: number | null; deaths: number | null; assists: number | null; items: (number | null)[] };
+export type DotaPlayerMetrics = {
+ gpm?: number | null;
+ xpm?: number | null;
+ netWorth?: number | null;
+ heroDamage?: number | null;
+ towerDamage?: number | null;
+};
+type Stat = { accountId: string; side: Side; hero: number | null; kills: number | null; deaths: number | null; assists: number | null; items: (number | null)[]; metrics?: DotaPlayerMetrics };
 type Match = { id: string; winner: Team; radiant: Team; startsAt: number; duration: number; killsA: number | null; killsB: number | null; players: Stat[] };
 type Decision = { status: 'verified'; match: Match } | { status: 'waiting' | 'review'; reason: string };
 export type DotaMatchContext = { matchId: string; a: readonly string[]; b: readonly string[]; earliestStart: number; latestStart: number; leagueId?: number; lobbyTypes?: readonly number[] };
@@ -48,7 +55,8 @@ export function verifyDotaMatch(raw: unknown, context: DotaMatchContext): Decisi
   if (slot === null || !(slot <= 4 || (slot >= 128 && slot <= 132)) || accounts.has(accountId) || slots.has(slot)) return review('invalid_slots');
   slots.add(slot); accounts.add(accountId);
   players.push({ accountId, side: slot < 128 ? 'radiant' : 'dire', hero: integer(p.hero_id) || null, kills: integer(p.kills),
-   deaths: integer(p.deaths), assists: integer(p.assists), items: Array.from({ length: 6 }, (_, index) => integer(p['item_' + index])) });
+   deaths: integer(p.deaths), assists: integer(p.assists), items: Array.from({ length: 6 }, (_, index) => integer(p['item_' + index])),
+   metrics: {gpm:integer(p.gold_per_min),xpm:integer(p.xp_per_min),netWorth:integer(p.net_worth),heroDamage:integer(p.hero_damage),towerDamage:integer(p.tower_damage)} });
  }
  const radiantIds = players.filter(p => p.side === 'radiant').map(p => p.accountId);
  const direIds = players.filter(p => p.side === 'dire').map(p => p.accountId);
@@ -62,5 +70,5 @@ export function verifyDotaMatch(raw: unknown, context: DotaMatchContext): Decisi
 
 /** Internal account IDs are for matching only, not the public response defaults. */
 export function publicDotaMatch(match: Match) {
- return { ...match, players: match.players.map(({ side, hero, kills, deaths, assists, items }) => ({ side, hero, kills, deaths, assists, items })) };
+ return { ...match, players: match.players.map(({ side, hero, kills, deaths, assists, items, metrics }) => ({ side, hero, kills, deaths, assists, items, metrics })) };
 }

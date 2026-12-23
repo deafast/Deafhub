@@ -227,3 +227,26 @@ test('Dota waiting maps retry only with permission and recover after a transient
  assert.equal(timers.size,0);
  assert.ok(requests.at(-1).signal.aborted);
 });
+
+test('Dota economy details keep zero and show unknown values for new and legacy maps',async t=>{
+ const React=require('react'), Renderer=require('react-test-renderer');
+ global.IS_REACT_ACT_ENVIRONMENT=true;
+ const player={side:'radiant',kills:0,deaths:0,assists:1,items:[]};
+ const maps=[{id:'100',players:[{...player,metrics:{gpm:0,xpm:null,netWorth:7512,heroDamage:null,towerDamage:0}}]},
+  {id:'101',players:[player]}].map((map,i)=>({...map,number:i+1,labels:['QA'],mvp:null,duration:900}));
+ const Component=load('components/hub/DotaImportedMatch.tsx',{},{
+  URLSearchParams,AbortController,setTimeout:fn=>queueMicrotask(fn),clearTimeout,
+  fetch:async()=>Response.json({closed:true,maps}),
+ }).default;
+ let view;
+ t.after(async()=>Renderer.act(async()=>view.unmount()));
+ const props={tournament,match:'U1.0',ru:true,teamA:'A',teamB:'B'};
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,props));});
+ await Renderer.act(async()=>view.root.findByType('details').props.onToggle({currentTarget:{open:true}}));
+ const values=view.root.findAllByType('dd').map(el=>el.children.join(''));
+ assert.deepEqual(values,['0','—','7512','—','0','—','—','—','—','—']);
+ assert.match(JSON.stringify(view.toJSON()),/Экономика и урон/);
+ await Renderer.act(async()=>view.update(React.createElement(Component,{...props,ru:false})));
+ assert.match(JSON.stringify(view.toJSON()),/Economy and damage/);
+ assert.equal(view.root.findAllByType('th').length,10,'the existing match tables retain five columns each');
+});
