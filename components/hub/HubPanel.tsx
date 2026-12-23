@@ -30,6 +30,8 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
  const ru=useLanguageStore(s=>s.language==='ru');
  const [data,setData]=useState<HubData|null>(null);
  const [error,setError]=useState(''); const [notice,setNotice]=useState(false);
+ const [refreshFailed,setRefreshFailed]=useState(false),[refreshing,setRefreshing]=useState(false);
+ const livePage=section==='matches'&&!own&&!organizerView;
  const draftId=useId();
  const [disputeTournament,setDisputeTournament]=useState('');
  const [attentionTournament,setAttentionTournament]=useState('');
@@ -84,6 +86,7 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
   if(!active.current)return strict?Promise.reject(new Error('Catalog refresh superseded')):Promise.resolve();
   reading.current?.abort();
   const controller=new AbortController();reading.current=controller;
+  if(livePage)setRefreshing(true);
   const generation=++loadGeneration.current;
   const current=()=>active.current&&!controller.signal.aborted&&generation===loadGeneration.current;
   const acceptCurrent=()=>{if(current())return true;if(strict)throw new Error('Catalog refresh superseded');return false;};
@@ -93,12 +96,42 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
   if(organizerView)params.set('view','organizer');
   const query=params.toString();
   return fetch('/api/hub'+(query?'?'+query:''),{cache:'no-store',signal:controller.signal})
-   .then(async response=>{if(!acceptCurrent())return;setUnauth(response.status===401);if(response.status===401){sessionGeneration.current++;setData(null);setNotice(false);}if(!response.ok)throw new Error(response.status===401?'Sign in required':'Competition service unavailable');const value=await response.json();if(acceptCurrent()){setData(value);setError('');}})
-   .catch(e=>{if(current())setError(e instanceof Error?e.message:'Unavailable');if(strict)throw e;})
-   .finally(()=>{if(current())setLoading(false);});
- },[organizerView]);
+   .then(async response=>{
+    if(!acceptCurrent())return;
+    setUnauth(response.status===401);
+    if(response.status===401){sessionGeneration.current++;setData(null);setNotice(false);setRefreshFailed(false);}
+    if(!response.ok)throw new Error(response.status===401?'Sign in required':'Competition service unavailable');
+    const value=await response.json();
+    if(livePage&&!Array.isArray(value?.matches))throw new Error('Competition service unavailable');
+    if(acceptCurrent()){setData(value);setError('');setRefreshFailed(false);}
+   })
+   .catch(e=>{
+    if(current()){
+     if(livePage&&!strict&&!(e instanceof Error&&e.message==='Sign in required'))setRefreshFailed(true);
+     else setError(e instanceof Error?e.message:'Unavailable');
+    }
+    if(strict)throw e;
+   })
+   .finally(()=>{
+    if(reading.current===controller)reading.current=null;
+    if(current()){setLoading(false);if(livePage)setRefreshing(false);}
+   });
+ },[livePage,organizerView]);
  const refreshCatalog=useCallback(()=>load(true),[load]);
- useEffect(()=>{active.current=true;void load();return()=>{active.current=false;invalidateLoads();};},[load,invalidateLoads]);
+ useEffect(()=>{
+  active.current=true;
+  if(!livePage||typeof document==='undefined'||document.visibilityState==='visible')void load();
+  return()=>{active.current=false;invalidateLoads();};
+ },[livePage,load,invalidateLoads]);
+ const refreshLive=useCallback(()=>{
+  if(!unauth&&typeof document!=='undefined'&&document.visibilityState==='visible'&&!reading.current&&!mutating.current)void load();
+ },[load,unauth]);
+ useEffect(()=>{
+  if(!livePage||typeof document==='undefined')return;
+  const timer=setInterval(refreshLive,45_000);
+  document.addEventListener('visibilitychange',refreshLive);
+  return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',refreshLive);};
+ },[livePage,refreshLive]);
  async function mutate(payload:Record<string,unknown>) {
   if(!active.current||mutating.current)return;
   mutating.current=true;
@@ -116,7 +149,8 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
  }
  const text=(r:string,e:string)=>ru?r:e;
  const retry=()=>{
-  if(section==='matches')setLoading(true);
+  if(livePage&&reading.current)return;
+  if(section==='matches'&&!data)setLoading(true);
   void load();
  };
  const games=<><option value="dota2">Dota 2</option><option value="cs2">CS2</option><option value="fc">EA Sports FC</option></>;
@@ -205,6 +239,10 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
  </div>
  {showFcDraftLimit&&<p className="text-sm text-white/70">{text('В EA Sports FC игроки подают заявки за себя. Черновик пока сохранить нельзя. Кнопка «Опубликовать турнир» сразу открывает регистрацию.','Players enter EA Sports FC tournaments individually. Drafts cannot be saved yet. Publish tournament opens registration immediately.')}</p>}
  {showCs2DraftLimit&&<p className="text-sm text-white/70">{text('Черновик CS2 пока сохранить нельзя. Кнопка «Опубликовать турнир» сразу открывает регистрацию.','CS2 drafts cannot be saved yet. Publish tournament opens registration immediately.')}</p>}
+ {livePage&&refreshFailed?<div className="rounded-xl border border-white/15 p-4">
+  <p role="status">{text('Не удалось обновить матчи. Показаны последние загруженные данные.','Could not update matches. Showing the last loaded data.')}</p>
+  <button type="button" className="min-h-11 text-primary underline focus-visible:outline-2" disabled={refreshing} onClick={refreshLive}>{refreshing?text('Обновляем…','Updating…'):text('Повторить обновление','Retry update')}</button>
+ </div>:null}
  {error?<p role="alert" className="rounded-xl border border-red-400/30 p-4 text-red-300">{error==='Captain confirmations require tournament engine'?text('Для турнира с подтверждениями капитанов используйте сетку и протоколы матчей. Ручная запись результата недоступна.','Use the tournament bracket and match reports when captain confirmation is required. Manual result entry is unavailable.'):error==='Save your player nickname first'?text('Сначала сохраните игровой ник в настройках профиля.','Save your player nickname in profile settings first.'):error==='Roster size does not match tournament'?text('Проверьте размер состава в правилах турнира. Для соло 1×1 нужен один игрок.','Check the required roster size in the tournament rules. Solo 1×1 requires one player.'):section==='tournaments'&&error==='Registration closed'?text('Регистрация закрыта. Подать заявку уже нельзя.','Registration has closed. You can no longer apply.'):section==='tournaments'&&error==='Competition service unavailable'?text('Не удалось обновить список турниров. Обновите страницу.','Could not refresh the tournament list. Reload the page.'):error}</p>:null}{data.organizer?<p className="rounded-xl border border-primary/30 p-4 text-sm text-primary">{text('Аккаунт организатора: заявки и матчи находятся в разделе «Турниры».','Organizer account: entries and matches are in Tournaments.')}</p>:null}{notice?<p role="status" className="text-primary">{text('Сохранено.','Saved.')}</p>:null}
  {section==='teams'?<TeamsDirectory data={data} ru={ru} own={own} busy={busy} headingLevel={headingLevel===1?2:3} onSubmit={submit} onAction={mutate} onJoined={refreshCatalog} onExpired={expireSession}/>:null}
  {section==='tournaments'&&organizerView&&<section id="organizer-overview" className={card+' scroll-mt-24 space-y-3'}>

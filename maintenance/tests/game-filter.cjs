@@ -6,10 +6,10 @@ const ts=require('typescript');
 const vm=require('node:vm');
 const React=require('react');
 const {renderToStaticMarkup}=require('react-dom/server');
-function load(file,imports={},search='') {
+function load(file,imports={},search='',globals={}) {
  const source=readFileSync(resolve(__dirname,'../..',file),'utf8');
- const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- const scope={exports:{},AbortController,URLSearchParams,window:{location:{search}},fetch:(...args)=>global.fetch(...args),require:name=>name==='./MatchResultRow'?require('../test-support/match-result-row.cjs'):imports[name]||(name.endsWith('.css')?{default:new Proxy({},{get:(_,key)=>key})}:require(name))};
+ const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
+ const scope={exports:{},AbortController,URLSearchParams,...globals,window:{location:{search}},fetch:(...args)=>global.fetch(...args),require:name=>name==='./MatchResultRow'?require('../test-support/match-result-row.cjs'):imports[name]||(name.endsWith('.css')?{default:new Proxy({},{get:(_,key)=>key})}:require(name))};
  vm.runInNewContext(compiled,scope);return scope.exports;
 }
 const filters=load('lib/tournament-filters.ts');
@@ -25,14 +25,14 @@ for(const ru of [true,false])test(`game controls are accessible, all games suppo
 });
 const Renderer=require('react-test-renderer');global.IS_REACT_ACT_ENVIRONMENT=true;
 const none={default:()=>null};
-function panel(ru,engine=none,teams=none,search=''){return load('components/hub/HubPanel.tsx',{
+function panel(ru,engine=none,teams=none,search='',globals={}){return load('components/hub/HubPanel.tsx',{
  'next/link':{default:props=>React.createElement('a',props)},'./DotaDuelBanner':none,'./ProfileHonors':none,'./TournamentOverview':none,'./TournamentEngine':engine,'./TeamsDirectory':teams,'./FcRegistrationForm':none,'./SeasonRankingStatus':none,'./DotaCupDrafts':none,'./OrganizerAttention':none,
- './MatchNotices':none,'./DotaCupTile':none,'./LiveMatches':load('components/hub/LiveMatches.tsx',{'next/link':{default:props=>React.createElement('a',props)}}),
+ './MatchNotices':load('components/hub/MatchNotices.tsx',{'next/link':{default:props=>React.createElement('a',props)}}),'./DotaCupTile':none,'./LiveMatches':load('components/hub/LiveMatches.tsx',{'next/link':{default:props=>React.createElement('a',props)}}),
  './TournamentOperations':{default:props=>React.createElement('button',{onClick:()=>void props.onSaved()},'QA refresh'),ProfileAwards:()=>null},
  './GameFilter':{default:GameFilter,useGameFilter:()=>React.useState('all')},'@/lib/tournament-filters':filters,
  '@/lib/tournament/fc-levels':{fcLevelLabel:value=>value},'@/lib/hub-history':load('lib/hub-history.ts'),
  '@/store/useLanguageStore':{useLanguageStore:selector=>selector({language:(typeof ru==='function'?ru():ru)?'ru':'en'})},
- },search).default;}
+ },search,globals).default;}
 function hubFixture(){return {userId:'me',organizer:true,engineIds:[],engines:[],matches:[],stats:{matches:0,wins:0,draws:0},steamId:null,invites:[],ownEntryIds:['entry'],
  teams:[{id:'team',name:'PRIVATE REGISTERED TEAM',game:'cs2',captain_id:'me'}],members:[{team_id:'team',user_id:'me',nickname:'PRIVATE PLAYER'}],
  entries:[{id:'entry',team_id:'team',tournament_id:'event',status:'pending'}],
@@ -359,4 +359,61 @@ test('organizer workspace sends the scoped read on a direct tournament link',asy
  assert.equal(url.searchParams.get('tournament'),'foreign-tournament');
  assert.equal(requests.length,1);
  assert.equal(view.root.findAllByProps({'data-tournament-card':''}).length,0);
+});
+
+for(const participant of [true,false])test(`Live refresh keeps lifecycle and data consistent, participant=${participant}`,async t=>{
+ const original=global.fetch;
+ const requests=[];
+ let complete,listener,interval,view;
+ const {fixtures,now,siteMatchNotices}=require('../test-support/site-match-notices.cjs');
+ const document={
+  visibilityState:'visible',
+  addEventListener(name,fn){assert.equal(name,'visibilitychange');listener=fn;},
+  removeEventListener(name,fn){assert.equal(fn,listener);listener=undefined;},
+ };
+ const globals={document,setInterval(fn,ms){assert.equal(ms,45_000);interval=fn;return 1;},clearInterval(){interval=undefined;}};
+ const fixture=status=>{
+  const data=hubFixture();
+  data.matches=[{id:'m',entry_a:'entry',entry_b:'other',status,tournament_id:'event',starts_at:'2027-01-01T10:00:00Z',score_a:2,score_b:1}];
+  if(status==='live')data.siteMatchNotices=siteMatchNotices(fixtures,now,participant?'player':'viewer');
+  return Response.json(data);
+ };
+ global.fetch=async (url,options)=>{
+  requests.push(options.signal);
+  if(requests.length===1)return fixture('scheduled');
+  return new Promise(resolve=>{complete=resolve;});
+ };
+ const Component=panel(participant,none,none,'',globals);
+ const act=Renderer.act;
+ t.after(async()=>{global.fetch=original;if(view)await act(async()=>view.unmount());});
+ await act(async()=>{view=Renderer.create(React.createElement(Component,{section:'matches'}));});
+ const rendered=()=>JSON.stringify(view.toJSON());
+ assert.match(rendered(),participant?/Матч запланирован/:/Match scheduled/);
+ document.visibilityState='hidden';
+ await act(async()=>{listener();interval();});
+ assert.equal(requests.length,1);
+ document.visibilityState='visible';
+ await act(async()=>{listener();interval();});
+ assert.equal(requests.length,2);
+ await act(async()=>complete(fixture('live')));
+ assert.match(rendered(),participant?/Матч идёт/:/In progress/);
+ assert.equal(rendered().includes('QA Vector'),participant);
+ assert.equal(rendered().includes(participant?'Скоро ваш матч':'Your match starts soon'),participant);
+ await act(async()=>interval());
+ await act(async()=>complete(Response.json({}, {status:503})));
+ assert.match(rendered(),participant?/Показаны последние загруженные данные/:/Showing the last loaded data/);
+ assert.match(rendered(),participant?/Матч идёт/:/In progress/);
+ const retry=view.root.findByProps({children:participant?'Повторить обновление':'Retry update'});
+ await act(async()=>{retry.props.onClick();retry.props.onClick();interval();});
+ assert.equal(requests.length,4);
+ await act(async()=>complete(fixture('finished')));
+ assert.match(rendered(),/2 : 1/);
+ assert.doesNotMatch(rendered(),/Showing the last loaded data|Показаны последние загруженные данные|QA Vector/);
+ await act(async()=>interval());
+ assert.equal(requests.length,5);
+ await act(async()=>view.unmount());
+ view=null;
+ assert.ok(requests.at(-1).aborted);
+ assert.equal(listener,undefined);
+ assert.equal(interval,undefined);
 });
