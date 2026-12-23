@@ -29,3 +29,12 @@ test('site owner can launch another organizer’s EA FC bracket with their own a
   assert.equal(savedActor,'site-owner');
  }finally{siteOwner=false;tournamentOwner='owner';user={id:'owner'};}
 });
+
+test('FC 100-player launch remains blocked at the organizer API until persistence supports it',async()=>{
+ user={id:'owner'};
+ engineCalls=0;
+ const entries=Array.from({length:100},(_,i)=>`00000000-0000-4000-8000-${String(i+10).padStart(12,'0')}`);
+ const response=await engineRoute.POST(request({...launch,command:{...launch.command,entries,config:{...launch.command.config,groups:[]}}}));
+ assert.equal(response.status,400);
+ assert.equal(engineCalls,0);
+});

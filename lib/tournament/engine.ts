@@ -131,7 +131,10 @@ function evaluate(state: State, previous: Match[] = [], invalidate=false) {
   }
 }
 export function createTournament(game: Game, entries: string[], config: Config): State {
-  if(!['dota2','cs2','fc'].includes(game) || entries.length<2 || entries.length>64 || !unique(entries)) fail('Choose 2–64 unique approved entries');
+  const capacity=game==='fc'?100:64;
+  if(!['dota2','cs2','fc'].includes(game)||entries.length<2||entries.length>capacity||!unique(entries)) {
+    fail(`Choose 2–${capacity} unique approved entries`);
+  }
   if(!['single','double'].includes(config.format)||!['reset','single'].includes(config.grandFinal)||![1,3,5].includes(config.bestOf)) fail('Invalid tournament rules');
   if(game==='fc' && config.bestOf!==1) fail('FC uses football goals in a single match; multi-match FC series are not supported');
   if(game!=='fc' && config.fcScore) fail('Football scoring is only available for FC');
