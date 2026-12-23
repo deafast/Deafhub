@@ -128,11 +128,20 @@ function ImportedMaps({tournament,match,ru,teamA,teamB,manage=false,refreshKey,o
    </div>}
    {!data&&!error&&!loadError&&<p role="status">{text('Загрузка…','Loading…')}</p>}
    {data&&!data.maps.length&&<p className="text-sm text-white/60">{text('Подтверждённой статистики по картам пока нет.','No confirmed map statistics yet.')}</p>}
-   {data?.maps.map(map=><section key={map.id} className="space-y-2 rounded-xl border border-white/10 p-3">
+   {data?.maps.map(map=>{
+    const rampages = map.players.flatMap((player, index) => {
+     const count = player.metrics?.rampages;
+     return typeof count === 'number' && Number.isSafeInteger(count) && count > 0 ? [{ index, count }] : [];
+    });
+    return <section key={map.id} className="space-y-2 rounded-xl border border-white/10 p-3">
     <h4 className="font-semibold">{text('Карта','Map')} {map.number} · {text('Победитель','Winner')}: {map.winner==='a'?teamA:teamB}</h4>
     <p className="text-sm break-words">{text('Убийства на карте','Map kills')}: {teamA} ({map.radiant==='a'?'Radiant':'Dire'}) {map.killsA??'—'}:{map.killsB??'—'} {teamB} ({map.radiant==='a'?'Dire':'Radiant'})</p>
     <p className="text-sm text-white/60">Match ID {map.id} · {Math.floor(map.duration/60)}:{String(map.duration%60).padStart(2,'0')}</p>
     {map.mvp!==null&&<p className="text-primary">MVP DeafHub: {map.labels[map.mvp]||text('Игрок карты','Map player')}</p>}
+    {rampages.length > 0 && <div className="text-sm [overflow-wrap:anywhere]">
+     <h5 className="font-semibold">{text('Rampage за карту','Rampages on this map')}</h5>
+     <ul>{rampages.map(({index,count})=><li key={index}>{map.labels[index] || text('Игрок','Player')+' '+(index+1)} · ×{count}</li>)}</ul>
+    </div>}
     <div className="overflow-x-auto"><table className="w-full text-left text-sm">
      <thead><tr><th scope="col">{text('Игрок','Player')}</th><th scope="col">{text('Сторона','Side')}</th><th scope="col">{text('Герой','Hero')}</th><th scope="col">K/D/A</th><th scope="col">{text('Предметы','Items')}</th></tr></thead>
      <tbody>{map.players.map((p,i)=><tr key={i}><td>{map.labels[i]||text('Игрок','Player')}</td><td>{p.side==='radiant'?'Radiant':'Dire'}</td><td>{p.heroName??p.hero??'—'}</td><td>{[p.kills,p.deaths,p.assists].map(v=>v??'—').join('/')}</td><td>{inventory(p,ru)}</td></tr>)}</tbody>
@@ -156,7 +165,8 @@ function ImportedMaps({tournament,match,ru,teamA,teamB,manage=false,refreshKey,o
       </li>)}
      </ul>
     </details>
-   </section>)}
+    </section>;
+   })}
    {waiting&&!loadError&&!retryDenied&&<div className="flex flex-wrap items-center gap-2">
     <p role="status" className="text-sm text-white/60">{Number.isFinite(nextAttempt)
      ?text('Ожидаем статистику. Проверим автоматически.','Waiting for statistics. We’ll check automatically.')

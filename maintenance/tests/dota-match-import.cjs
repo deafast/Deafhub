@@ -250,3 +250,35 @@ test('Dota economy details keep zero and show unknown values for new and legacy 
  assert.match(JSON.stringify(view.toJSON()),/Economy and damage/);
  assert.equal(view.root.findAllByType('th').length,10,'the existing match tables retain five columns each');
 });
+
+test('map cards show positive Rampage counts in RU and EN only on the matching map',async t=>{
+ const React = require('react'), Renderer = require('react-test-renderer');
+ global.IS_REACT_ACT_ENVIRONMENT = true;
+ const player = {side:'radiant',kills:5,deaths:0,assists:1,items:[]};
+ const maps = [
+  {id:'100',labels:['QA Two','QA Zero','QA Invalid','QA Missing'],players:[
+   {...player,metrics:{rampages:2}}, {...player,metrics:{rampages:0}},
+   {...player,metrics:{rampages:'3'}}, {...player,metrics:{}},
+  ]},
+  {id:'101',labels:['QA Legacy'],players:[player]},
+ ].map((map,index)=>({...map,number:index+1,mvp:null,duration:900,winner:'a',radiant:'a'}));
+ const Component = load('components/hub/DotaImportedMatch.tsx',{},{
+  URLSearchParams,AbortController,setTimeout:fn=>queueMicrotask(fn),clearTimeout,
+  fetch:async()=>Response.json({closed:true,maps}),
+ }).default;
+ let view;
+ t.after(async()=>Renderer.act(async()=>view.unmount()));
+ const props = {tournament,match:'U1.0',ru:true,teamA:'A',teamB:'B'};
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,props));});
+ await Renderer.act(async()=>view.root.findByType('details').props.onToggle({currentTarget:{open:true}}));
+
+ function check(title) {
+  const [modern,legacy] = view.root.findAllByType('section');
+  assert.equal(modern.findByType('h5').children.join(''),title);
+  assert.deepEqual(modern.findAllByType('li').filter(node=>node.children.includes(' · ×')).map(node=>node.children.join('')),['QA Two · ×2']);
+  assert.equal(legacy.findAllByType('h5').length,0);
+ }
+ check('Rampage за карту');
+ await Renderer.act(async()=>view.update(React.createElement(Component,{...props,ru:false})));
+ check('Rampages on this map');
+});

@@ -8,6 +8,7 @@ export type DotaPlayerMetrics = {
  netWorth?: number | null;
  heroDamage?: number | null;
  towerDamage?: number | null;
+ rampages?: number;
 };
 type Stat = { accountId: string; side: Side; hero: number | null; kills: number | null; deaths: number | null; assists: number | null; items: (number | null)[]; metrics?: DotaPlayerMetrics };
 type Match = { id: string; winner: Team; radiant: Team; startsAt: number; duration: number; killsA: number | null; killsB: number | null; players: Stat[] };
@@ -54,9 +55,10 @@ export function verifyDotaMatch(raw: unknown, context: DotaMatchContext): Decisi
   if (!accountId) return review('hidden_or_invalid_player');
   if (slot === null || !(slot <= 4 || (slot >= 128 && slot <= 132)) || accounts.has(accountId) || slots.has(slot)) return review('invalid_slots');
   slots.add(slot); accounts.add(accountId);
+  const rampages = integer(fields(p.multi_kills)['5']);
   players.push({ accountId, side: slot < 128 ? 'radiant' : 'dire', hero: integer(p.hero_id) || null, kills: integer(p.kills),
    deaths: integer(p.deaths), assists: integer(p.assists), items: Array.from({ length: 6 }, (_, index) => integer(p['item_' + index])),
-   metrics: {gpm:integer(p.gold_per_min),xpm:integer(p.xp_per_min),netWorth:integer(p.net_worth),heroDamage:integer(p.hero_damage),towerDamage:integer(p.tower_damage)} });
+   metrics: {gpm:integer(p.gold_per_min),xpm:integer(p.xp_per_min),netWorth:integer(p.net_worth),heroDamage:integer(p.hero_damage),towerDamage:integer(p.tower_damage),...(rampages === null ? {} : { rampages })} });
  }
  const radiantIds = players.filter(p => p.side === 'radiant').map(p => p.accountId);
  const direIds = players.filter(p => p.side === 'dire').map(p => p.accountId);
