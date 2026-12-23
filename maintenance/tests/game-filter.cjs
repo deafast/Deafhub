@@ -9,7 +9,7 @@ const {renderToStaticMarkup}=require('react-dom/server');
 function load(file,imports={},search='',globals={}) {
  const source=readFileSync(resolve(__dirname,'../..',file),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
- const scope={exports:{},AbortController,URLSearchParams,...globals,window:{location:{search}},fetch:(...args)=>global.fetch(...args),require:name=>name==='./MatchResultRow'?require('../test-support/match-result-row.cjs'):imports[name]||(name.endsWith('.css')?{default:new Proxy({},{get:(_,key)=>key})}:require(name))};
+ const scope={exports:{},Error,AbortController,URLSearchParams,...globals,window:{location:{search}},fetch:(...args)=>global.fetch(...args),require:name=>name==='./MatchResultRow'?require('../test-support/match-result-row.cjs'):imports[name]||(name.endsWith('.css')?{default:new Proxy({},{get:(_,key)=>key})}:require(name))};
  vm.runInNewContext(compiled,scope);return scope.exports;
 }
 const filters=load('lib/tournament-filters.ts');
@@ -25,8 +25,8 @@ for(const ru of [true,false])test(`game controls are accessible, all games suppo
 });
 const Renderer=require('react-test-renderer');global.IS_REACT_ACT_ENVIRONMENT=true;
 const none={default:()=>null};
-function panel(ru,engine=none,teams=none,search='',globals={}){return load('components/hub/HubPanel.tsx',{
- 'next/link':{default:props=>React.createElement('a',props)},'./DotaDuelBanner':none,'./ProfileHonors':none,'./TournamentOverview':none,'./TournamentEngine':engine,'./TeamsDirectory':teams,'./FcRegistrationForm':none,'./SeasonRankingStatus':none,'./DotaCupDrafts':none,'./OrganizerAttention':none,
+function panel(ru,engine=none,teams=none,search='',globals={},fc=none){return load('components/hub/HubPanel.tsx',{
+ 'next/link':{default:props=>React.createElement('a',props)},'./DotaDuelBanner':none,'./ProfileHonors':none,'./TournamentOverview':none,'./TournamentEngine':engine,'./TeamsDirectory':teams,'./FcRegistrationForm':fc,'./SeasonRankingStatus':none,'./DotaCupDrafts':none,'./OrganizerAttention':none,
  './MatchNotices':load('components/hub/MatchNotices.tsx',{'next/link':{default:props=>React.createElement('a',props)}}),'./DotaCupTile':none,'./LiveMatches':load('components/hub/LiveMatches.tsx',{'next/link':{default:props=>React.createElement('a',props)}}),
  './TournamentOperations':{default:props=>React.createElement('button',{onClick:()=>void props.onSaved()},'QA refresh'),ProfileAwards:()=>null},
  './GameFilter':{default:GameFilter,useGameFilter:()=>React.useState('all')},'@/lib/tournament-filters':filters,
@@ -105,20 +105,54 @@ for(const ru of [true,false])test(`rapid duplicate catalog actions send one muta
  const approve=()=>view.root.findAllByType('button').find(b=>caption(b)===(ru?'Допустить':'Approve'));
  await Renderer.act(async()=>{const click=approve().props.onClick;click();click();});
  assert.equal(posts,1,'duplicate action was sent before React disabled the button');
- await Renderer.act(async()=>{finish(Response.json({error:'Could not save'},{status:503}));await new Promise(resolve=>setImmediate(resolve));});
+ await Renderer.act(async()=>{finish(Response.json({error:'Entry is already in a match'},{status:400}));await new Promise(resolve=>setImmediate(resolve));});
  assert.equal(approve().props.disabled,false);
  await Renderer.act(async()=>{approve().props.onClick();await new Promise(resolve=>setImmediate(resolve));});
  assert.equal(posts,2);assert.equal(view.root.findAll(n=>n.props.role==='alert').length,0);assert.match(JSON.stringify(view.toJSON()),ru?/Сохранено\./:/Saved\./);
  await Renderer.act(async()=>view.unmount());
 });
-for(const ru of [true,false])test(`successful action does not report a saved catalog after failed refresh RU=${ru}`,async t=>{
- const original=global.fetch;t.after(()=>{global.fetch=original;});let gets=0;
- global.fetch=async(url,init={})=>init.method==='POST'?Response.json({ok:true}):++gets===1?Response.json(hubFixture()):Response.json({error:'Unavailable'},{status:503});
- let view;await Renderer.act(async()=>{view=Renderer.create(React.createElement(panel(ru),{section:'tournaments'}));});
- await Renderer.act(async()=>{view.root.findAllByType('button').find(b=>caption(b)===(ru?'Допустить':'Approve')).props.onClick();});
- assert.match(JSON.stringify(view.toJSON()),/Competition service unavailable/);
- assert.doesNotMatch(JSON.stringify(view.toJSON()),/Сохранено\.|Saved\./);
- await Renderer.act(async()=>view.unmount());
+for(const game of ['cs2','fc'])test(`catalog blocks a second ${game} action while refreshing a saved catalog`,async t=>{
+ const original=global.fetch;
+ t.after(()=>{global.fetch=original;});
+ const ru=game==='cs2',base=hubFixture(),posts=[];
+ base.tournaments[0].game=game;
+ if(!ru){base.organizer=false;base.entries=[];}
+ const after=structuredClone(base);
+ if(ru)after.entries[0].status='approved';
+ else after.entries.push({id:'new-entry',tournament_id:'event',player_id:'me',status:'pending',skill_level:'intermediate'});
+ let gets=0,release,view;
+ global.fetch=async (_url,init={})=>{
+  if(init.method==='POST'){posts.push(JSON.parse(init.body));return Response.json({saved:true});}
+  gets++;
+  if(gets===1)return Response.json(base);
+  if(gets===2)return Response.json({}, {status:503});
+  return new Promise(resolve=>{const previous=release;release=()=>{previous?.();resolve(Response.json(after));};});
+ };
+ const fc=load('components/hub/FcRegistrationForm.tsx',{'@/lib/tournament/fc-levels':{fcLevelLabel:value=>value}});
+ const FormData=class{constructor(values){this.values=values;}entries(){return Object.entries(this.values);}[Symbol.iterator](){return this.entries()[Symbol.iterator]();}};
+ const Component=panel(ru,none,none,'',{FormData},fc);
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,{section:'tournaments'}));});
+ t.after(async()=>Renderer.act(async()=>view.unmount()));
+ const button=label=>view.root.findAllByType('button').find(node=>caption(node)===label);
+ const label=ru?'Допустить':'Submit entry';
+ const fields={action:'register_fc',tournament_id:'event',rules_version:'rules',skill_level:'intermediate',accepted:'on'};
+ const form=()=>view.root.findAllByType('form').find(node=>node.findAllByProps({name:'skill_level'}).length);
+ const submit=ru?button(label).props.onClick:()=>form().props.onSubmit({preventDefault(){},currentTarget:fields});
+ const level=ru?null:form().findByProps({name:'skill_level'});
+ await Renderer.act(async()=>submit());
+ assert.equal(button(label).props.disabled,true);
+ const screen=()=>JSON.stringify(view.toJSON());
+ assert.match(screen(),ru?/Действие сохранено, но каталог/:/Action saved, but the catalog/);
+ const retry=button(ru?'Повторить обновление':'Retry refresh').props.onClick;
+ await Renderer.act(async()=>{submit();retry();retry();});
+ assert.equal(posts.length,1);
+ assert.equal(gets,3);
+ assert.equal(button(label).props.disabled,true);
+ if(!ru)assert.equal(form().findByProps({name:'skill_level'}),level);
+ await Renderer.act(async()=>release());
+ assert.deepEqual(posts[0],ru?{action:'review_entry',entry_id:'entry',status:'approved'}:{...fields,accepted:true});
+ assert.equal(button(label),undefined);
+ assert.match(screen(),ru?/Допущено к участию/:/You have already entered on your own/);
 });
 function renamedFixture(title){const data=hubFixture();data.tournaments[0].title=title;return data;}
 for(const ru of [true,false])for(const late of ['success','401','503','delayed JSON'])test(`catalog keeps the latest refresh after obsolete ${late} RU=${ru}`,async t=>{
@@ -416,4 +450,29 @@ for(const participant of [true,false])test(`Live refresh keeps lifecycle and dat
  assert.ok(requests.at(-1).aborted);
  assert.equal(listener,undefined);
  assert.equal(interval,undefined);
+});
+
+test('uncertain catalog save requires a fresh GET and clears private actions on 401',async t=>{
+ const original=global.fetch;
+ t.after(()=>{global.fetch=original;});
+ let reads=0,posts=0,view;
+ global.fetch=async (_url,options)=>{
+  if(options?.method==='POST'){posts++;return Response.json({error:'Unavailable'},{status:503});}
+  return ++reads===1?Response.json(hubFixture()):new Response(null,{status:401});
+ };
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(panel(false),{section:'tournaments'}));});
+ t.after(async()=>Renderer.act(async()=>view.unmount()));
+ const button=label=>view.root.findAllByType('button').find(node=>caption(node)===label);
+ const approve=button('Approve').props.onClick;
+ await Renderer.act(async()=>approve());
+ assert.match(JSON.stringify(view.toJSON()),/Saving could not be confirmed/);
+ assert.doesNotMatch(JSON.stringify(view.toJSON()),/Action saved|Saved\./);
+ assert.equal(button('Approve').props.disabled,true);
+ const retry=button('Retry refresh').props.onClick;
+ await Renderer.act(async()=>{approve();retry();retry();});
+ assert.equal(posts,1);
+ assert.equal(reads,2);
+ assert.equal(button('Approve'),undefined);
+ assert.doesNotMatch(JSON.stringify(view.toJSON()),/PRIVATE TOURNAMENT|PRIVATE REGISTERED TEAM|Saving could not be confirmed/);
+ assert.equal(view.root.findAllByType('a').filter(a=>a.props.href==='/sign-in').length,1);
 });
