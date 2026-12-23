@@ -9,7 +9,7 @@ const {renderToStaticMarkup}=require('react-dom/server');
 function load(file,imports={},globals={}) {
  const source=readFileSync(resolve(__dirname,'../..',file),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- const scope={exports:{},AbortController,URLSearchParams,window:{location:{search:''}},...globals,fetch:(...args)=>global.fetch(...args),require:name=>name==='./MatchResultRow'?require('../test-support/match-result-row.cjs'):imports[name]||(name.endsWith('.css')?{default:new Proxy({},{get:(_,key)=>key})}:require(name))};
+ const scope={exports:{},AbortController,URLSearchParams,window:{location:{search:''}},...globals,fetch:(...args)=>global.fetch(...args),require:name=>name==="@/lib/tournament/site-match-notices"?require("../test-support/site-match-notices.cjs"):name==='./MatchResultRow'?require('../test-support/match-result-row.cjs'):imports[name]||(name.endsWith('.css')?{default:new Proxy({},{get:(_,key)=>key})}:require(name))};
  vm.runInNewContext(compiled,scope);return scope.exports;
 }
 const filters=load('lib/tournament-filters.ts');
@@ -27,7 +27,7 @@ const Renderer=require('react-test-renderer');global.IS_REACT_ACT_ENVIRONMENT=tr
 const none={default:()=>null};
 function panel(ru,engine=none,teams=none,globals={}){return load('components/hub/HubPanel.tsx',{
  'next/link':{default:props=>React.createElement('a',props)},'./DotaDuelBanner':none,'./ProfileHonors':none,'./TournamentOverview':none,'./TournamentEngine':engine,'./TeamsDirectory':teams,'./FcRegistrationForm':none,'./SeasonRankingStatus':none,
- './DotaCupTile':none,'./LiveMatches':load('components/hub/LiveMatches.tsx',{'next/link':{default:props=>React.createElement('a',props)}}),
+ './MatchNotices':{default:()=>null},'./DotaCupTile':none,'./LiveMatches':load('components/hub/LiveMatches.tsx',{'next/link':{default:props=>React.createElement('a',props)}}),
  './TournamentOperations':{default:props=>React.createElement('button',{onClick:()=>void props.onSaved()},'QA refresh'),ProfileAwards:()=>null},
  './GameFilter':{default:GameFilter,useGameFilter:()=>React.useState('all')},'@/lib/tournament-filters':filters,
  '@/lib/tournament/fc-levels':{fcLevelLabel:value=>value},'@/lib/hub-history':load('lib/hub-history.ts'),
