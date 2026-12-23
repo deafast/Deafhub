@@ -8,7 +8,7 @@ const {NextRequest,NextResponse}=require('next/server');
 
 function load(file,imports={},env={}){
  const compiled=ts.transpileModule(readFileSync(resolve(__dirname,'../..',file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- const scope={exports:{},URL,URLSearchParams,Buffer,AbortSignal,fetch,process:{env},require:name=>Object.hasOwn(imports,name)?imports[name]:require(name)};
+ const scope={exports:{},URL,URLSearchParams,Buffer,AbortSignal,fetch,process:{env},require:name=>name==="@/lib/steam/onboarding.server"?{previewParticipationBlock:async()=>null}:name==="@/components/auth/SteamParticipationNotice"?{default:()=>null}:name==="@/lib/steam/onboarding-path"?require("../test-support/steam-onboarding-path.cjs"):Object.hasOwn(imports,name)?imports[name]:require(name)};
  vm.runInNewContext(compiled,scope);return scope.exports;
 }
 const openid=load('lib/steam/openid.ts');
@@ -65,7 +65,7 @@ function fixture(options={}){
   const request=new NextRequest(`${origin}/auth/steam/callback?${params}`,{headers:{cookie:`dh-steam-state=${cookies.state||''}; dh-steam-user=${cookies.user||''}`}});
   const result=await route.GET(request);
   assert.equal(result.headers.get('cache-control'),'private, no-store');assert.equal(result.headers.get('referrer-policy'),'no-referrer');
-  for(const name of ['dh-steam-state','dh-steam-user'])assert.equal(result.cookies.get(name).value,'');
+  for(const name of ['dh-steam-state','dh-steam-user','dh-steam-next'])assert.equal(result.cookies.get(name).value,'');
   assert.ok(!result.headers.get('location').includes('test-only-session-token'));
   return new URL(result.headers.get('location'));
  }

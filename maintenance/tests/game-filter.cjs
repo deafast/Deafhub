@@ -9,7 +9,7 @@ const {renderToStaticMarkup}=require('react-dom/server');
 function load(file,imports={},search='',globals={}) {
  const source=readFileSync(resolve(__dirname,'../..',file),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
- const scope={exports:{},Error,AbortController,URLSearchParams,...globals,window:{location:{search}},fetch:(...args)=>global.fetch(...args),require:name=>name==='./MatchResultRow'?require('../test-support/match-result-row.cjs'):imports[name]||(name.endsWith('.css')?{default:new Proxy({},{get:(_,key)=>key})}:require(name))};
+ const scope={exports:{},Error,AbortController,URLSearchParams,...globals,window:{location:{search}},fetch:(...args)=>global.fetch(...args),require:name=>name==="@/lib/steam/onboarding.server"?{previewParticipationBlock:async()=>null}:name==="@/components/auth/SteamParticipationNotice"?{default:()=>null}:name==="@/lib/steam/onboarding-path"?require("../test-support/steam-onboarding-path.cjs"):name==='./MatchResultRow'?require('../test-support/match-result-row.cjs'):imports[name]||(name.endsWith('.css')?{default:new Proxy({},{get:(_,key)=>key})}:require(name))};
  vm.runInNewContext(compiled,scope);return scope.exports;
 }
 const filters=load('lib/tournament-filters.ts');

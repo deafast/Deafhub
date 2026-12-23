@@ -1,5 +1,7 @@
 'use client';
 
+import SteamParticipationNotice from '@/components/auth/SteamParticipationNotice';
+import {isSteamParticipationError} from '@/lib/steam/onboarding-path';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { UserRoundPlus, Users } from 'lucide-react';
@@ -130,7 +132,7 @@ export default function PlayerLfp({game,ru,headingLevel,onJoined,onExpired}:Prop
  return <section className="rounded-2xl border border-white/10 bg-white/[0.025] p-5">
   <div className="flex items-center gap-3"><Users size={20} aria-hidden="true" className="text-primary"/><Heading className="text-lg font-black uppercase italic">{text('Свободные игроки','Free agents')}</Heading></div>
   <p className="mt-3 text-sm leading-6 text-slate-400">{text('Здесь игроки ищут команду. Капитан может пригласить игрока прямо из объявления.','Players post here to find a team. Captains can invite them from their listings.')}</p>
-  {error?<div role="alert" className="mt-4 text-sm text-red-300">{errorText}{error==='Sign in required'?<Link href="/sign-in" className="ml-2 text-primary underline">{text('Войти','Sign in')}</Link>:error==='Save your player nickname first'?<Link href="/profile/settings" className="ml-2 text-primary underline">{text('Открыть профиль','Open profile')}</Link>:null}</div>:null}
+  {isSteamParticipationError(error)?<SteamParticipationNotice error={error} ru={ru}/>:error?<div role="alert" className="mt-4 text-sm text-red-300">{errorText}{error==='Sign in required'?<Link href="/sign-in" className="ml-2 text-primary underline">{text('Войти','Sign in')}</Link>:error==='Save your player nickname first'?<Link href="/profile/settings" className="ml-2 text-primary underline">{text('Открыть профиль','Open profile')}</Link>:null}</div>:null}
   {notice?<p role="status" className="mt-4 text-sm text-primary">{notices[notice][ru?0:1]}</p>:null}
   {loading?<p role="status" className="mt-4 text-sm text-slate-400">{text('Загрузка…','Loading…')}</p>:null}
   {!loading&&error&&error!=='Sign in required'?<button type="button" className="mt-3 min-h-11 text-sm text-primary underline" disabled={busy} onClick={retry}>{text('Повторить','Retry')}</button>:null}

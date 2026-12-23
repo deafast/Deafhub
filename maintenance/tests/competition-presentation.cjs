@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),React
 global.IS_REACT_ACT_ENVIRONMENT=true;
 const css={default:new Proxy({},{get:(_,key)=>key})};
 const link={default:({children,...props})=>React.createElement('a',props,children)};
-function load(file,imports={},other={}){const scope={exports:{},AbortController,...other,fetch:async()=>new Response(null,{status:503}),require:name=>imports[name]||(name.endsWith('.css')?css:require(name))};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,scope);return scope.exports;}
+function load(file,imports={},other={}){const scope={exports:{},AbortController,...other,fetch:async()=>new Response(null,{status:503}),require:name=>name==="@/lib/steam/onboarding.server"?{previewParticipationBlock:async()=>null}:name==="@/components/auth/SteamParticipationNotice"?{default:()=>null}:name==="@/lib/steam/onboarding-path"?require("../test-support/steam-onboarding-path.cjs"):imports[name]||(name.endsWith('.css')?css:require(name))};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,scope);return scope.exports;}
 const Overview=load('components/hub/TournamentOverview.tsx',{'next/link':link}).default;
 const filters=load('lib/tournament-filters.ts');
 for(const ru of [true,false]){

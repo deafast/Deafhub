@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
+import { previewParticipationBlock } from '@/lib/steam/onboarding.server';
 import {declaredBodyTooLarge,readBoundedJson} from '@/lib/request-body';
 import type { State } from '@/lib/tournament/engine';
 import type { HubData } from '@/lib/hub-types';
@@ -120,10 +121,16 @@ export async function POST(request:NextRequest) {
  const parsed=actionSchema.safeParse(body.value);
  if(!parsed.success) return NextResponse.json({error:'Check all fields'},{status:400,headers});
  const {action,...p}=parsed.data;
+ if (action==='create_team'||action==='join_team'||action==='register'||action==='register_fc') {
+  const block=await previewParticipationBlock(client,user);
+  if(block)return NextResponse.json({error:block.error},{status:block.status,headers});
+ }
  const {data,error:rpcError}=parsed.data.action==='register_fc'
   ?await client.rpc('hub_register_fc',{tid:parsed.data.tournament_id,accepted_rules:parsed.data.rules_version,level:parsed.data.skill_level})
   :await client.rpc('hub_action',{action,p});
  if(rpcError) {
+  if(rpcError.code==='42501'&&rpcError.message==='Steam contact email required')
+   return NextResponse.json({error:rpcError.message},{status:403,headers});
   const allowed=['Captain confirmations require tournament engine','FC individual tournament required','Choose your playing level','Complete player confirmations and organizer review first','Use tournament engine','Finish all matches first','Captain cannot leave the team','Membership not found','Captain required','Sign in required','Save your player nickname first','Invitation not found','Roster locked during tournament participation','Roster full','Captain and matching game required','Registration closed','Read and accept current rules','Roster size does not match tournament','A player is already registered','Organizer access required','Choose a future date','Organizer required','Entry is already in a match','Two approved entries required','Result already confirmed','Cannot close tournament'];
   const message=allowed.find(text=>rpcError.message===text);
   return NextResponse.json({error:message || (rpcError.code==='23505'?'This team, membership or entry already exists':'Could not save. Check fields and permissions.')},{status:400,headers});

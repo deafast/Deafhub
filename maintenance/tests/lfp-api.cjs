@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),test=
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 let user={id:id(100)},calls=[],reply={data:{listings:[],mine:[],incoming:[],outgoing:[],teams:[]},error:null};
 const client={auth:{getUser:async()=>({data:{user},error:null})},rpc:async(name,args)=>{calls.push({name,args});return reply;}};
-const scope={exports:{},URL,Response,Buffer,require:name=>name==='next/server'?{NextResponse:{json:(value,init)=>Response.json(value,init)}}:name==='@/lib/supabase/server'?{createClient:async()=>client}:name==='@/lib/request-body'?require('../test-support/request-body.cjs'):require(name)};
+const scope={exports:{},URL,Response,Buffer,require:name=>name==="@/lib/steam/onboarding.server"?{previewParticipationBlock:async()=>null}:name==="@/components/auth/SteamParticipationNotice"?{default:()=>null}:name==="@/lib/steam/onboarding-path"?require("../test-support/steam-onboarding-path.cjs"):name==='next/server'?{NextResponse:{json:(value,init)=>Response.json(value,init)}}:name==='@/lib/supabase/server'?{createClient:async()=>client}:name==='@/lib/request-body'?require('../test-support/request-body.cjs'):require(name)};
 vm.runInNewContext(ts.transpileModule(fs.readFileSync('app/api/lfp/route.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,scope);
 const get=(query='')=>scope.exports.GET({nextUrl:new URL('https://preview.example/api/lfp'+query)});
 const post=(value,origin='https://preview.example')=>scope.exports.POST({nextUrl:new URL('https://preview.example/api/lfp'),headers:new Headers({origin}),body:Response.json(value).body});

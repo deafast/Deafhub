@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),test=require('node:test'),assert=require('node:assert/strict');
 const React=require('react'),{create,act}=require('react-test-renderer');global.IS_REACT_ACT_ENVIRONMENT=true;
-function load(file,imports,extra={}){const scope={exports:{},AbortController,Event,...extra,require:name=>imports[name]??require(name)};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,scope);return scope.exports.default;}
+function load(file,imports,extra={}){const scope={exports:{},AbortController,Event,...extra,require:name=>name==="@/lib/steam/onboarding.server"?{previewParticipationBlock:async()=>null}:name==="@/components/auth/SteamParticipationNotice"?{default:()=>null}:name==="@/lib/steam/onboarding-path"?require("../test-support/steam-onboarding-path.cjs"):imports[name]??require(name)};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,scope);return scope.exports.default;}
 const ui={Button:props=>React.createElement('button',props),Input:props=>React.createElement('input',props)};
 for(const ru of [true,false])for(const mode of ['login','signup'])for(const unmount of [true,false])test(`email ${mode} completion respects mounted=${!unmount} RU=${ru}`,async()=>{
  let finish;const routes=[],events=[],router={replace:path=>routes.push(path),refresh(){}};
@@ -40,11 +40,11 @@ for(const ru of [true,false])for(const ending of ['cancel','unmount','complete']
  const Component=load('components/auth/AuthPanel.tsx',{
   'next/navigation':{useRouter:()=>router},'next/image':{__esModule:true,default:()=>null},'./EmailAuth':{__esModule:true,default:()=>null},
   '@/lib/supabase/client':{createClient:()=>client},'@/store/useLanguageStore':{useLanguageStore:select=>select({language:ru?'ru':'en'})},'@/components/ui/button':ui,
- },{window:{open:()=>popup,dispatchEvent:event=>events.push(event.type)},fetch:async()=>{
+ },{window:{location:{search:""},open:()=>popup,dispatchEvent:event=>events.push(event.type)},fetch:async()=>{
   if(++calls===1)return Response.json({enabled:true});
   if(phase==='response')return new Promise(resolve=>{finish=()=>resolve(Response.json({linked:true}));});
   return {ok:true,json:()=>new Promise(resolve=>{finish=()=>resolve({linked:true});})};
- },setInterval:callback=>{poll=callback;timers.add(callback);return callback;},clearInterval:timer=>timers.delete(timer)});
+ },URLSearchParams,setInterval:callback=>{poll=callback;timers.add(callback);return callback;},clearInterval:timer=>timers.delete(timer)});
  let view,pending;await act(async()=>{view=create(React.createElement(Component,{steamOnly:true}));});
  await act(async()=>view.root.findAllByType('button')[0].props.onClick());
  await act(async()=>{pending=poll();});
@@ -91,7 +91,7 @@ async function steamReturnFixture(ru,phase='ready'){
   if(phase==='response')return new Promise(resolve=>{finish=()=>resolve(Response.json({linked:true}));});
   if(phase==='json')return {ok:true,json:()=>new Promise(resolve=>{finish=()=>resolve({linked:true});})};
   return Response.json({linked:false});
- },setInterval:callback=>{poll=callback;timers.add(callback);return callback;},clearInterval:timer=>timers.delete(timer)});
+ },URLSearchParams,setInterval:callback=>{poll=callback;timers.add(callback);return callback;},clearInterval:timer=>timers.delete(timer)});
  let view;await act(async()=>{view=create(React.createElement(Component,{steamOnly:true}));});
  const start=()=>view.root.findAllByType('button')[0].props.onClick();await act(async()=>start());
  popup.location.href='https://steamcommunity.com/openid/login';

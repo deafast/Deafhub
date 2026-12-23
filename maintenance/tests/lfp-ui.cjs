@@ -6,7 +6,7 @@ const data={userId:'captain',teams:[{id:'team',game:'cs2',captain_id:'captain',n
 function fixture(initial=blank(),customFetch){
  let board=initial,calls=[],joined=0,expired=0,finish;
  const fetch=customFetch||((url,options)=>{calls.push({url,options});if(options.method==='POST')return new Promise(resolve=>{finish=resolve;});return Promise.resolve(Response.json(board));});
- const scope={exports:{},AbortController,URLSearchParams,fetch,require:name=>name==='next/link'?{__esModule:true,default:p=>React.createElement('a',p)}:name==='@/lib/team-directory'?{indexTeamDirectory:()=>({availability:()=>({canJoin:true})})}:require(name)};
+ const scope={exports:{},AbortController,URLSearchParams,fetch,require:name=>name==="@/lib/steam/onboarding.server"?{previewParticipationBlock:async()=>null}:name==="@/components/auth/SteamParticipationNotice"?{default:()=>null}:name==="@/lib/steam/onboarding-path"?require("../test-support/steam-onboarding-path.cjs"):name==='next/link'?{__esModule:true,default:p=>React.createElement('a',p)}:name==='@/lib/team-directory'?{indexTeamDirectory:()=>({availability:()=>({canJoin:true})})}:require(name)};
  vm.runInNewContext(ts.transpileModule(fs.readFileSync('components/hub/PlayerLfp.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,scope);
  return {Component:scope.exports.default,calls,get joined(){return joined},get expired(){return expired},setBoard:value=>{board=value;},finish:value=>finish(value),props:{data,game:'cs2',ru:true,headingLevel:2,onJoined:async()=>{joined++;},onExpired:()=>{expired++;}}};
 }

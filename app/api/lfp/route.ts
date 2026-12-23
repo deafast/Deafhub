@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
+import { previewParticipationBlock } from '@/lib/steam/onboarding.server';
 import { declaredBodyTooLarge, readBoundedJson } from '@/lib/request-body';
 
 const uuid=z.string().uuid();
@@ -51,7 +52,14 @@ export async function POST(request:NextRequest){
  const {data:{user},error}=await client.auth.getUser();if(error||!user)return NextResponse.json({error:'Sign in required'},{status:401,headers});
  const body=await readBoundedJson(request,2048);if(body.tooLarge)return NextResponse.json({error:'Request too large'},{status:413,headers});
  const parsed=actionSchema.safeParse(body.value);if(!parsed.success)return NextResponse.json({error:'Check all fields'},{status:400,headers});
- const {action,...p}=parsed.data;const result=await client.rpc('hub_lfp_action',{action,p});
+ const {action,...p}=parsed.data;
+ if(action==='accept'){
+  const block=await previewParticipationBlock(client,user);
+  if(block)return NextResponse.json({error:block.error},{status:block.status,headers});
+ }
+ const result=await client.rpc('hub_lfp_action',{action,p});
+ if(result.error?.code==='42501'&&result.error.message==='Steam contact email required')
+  return NextResponse.json({error:result.error.message},{status:403,headers});
  if(result.error){const message=allowed.find(value=>result.error?.message===value);return NextResponse.json({error:message||'Could not save'}, {status:message?400:503,headers});}
  return NextResponse.json({saved:true},{headers});
 }

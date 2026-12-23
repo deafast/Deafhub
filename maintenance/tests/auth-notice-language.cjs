@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const React=require('react'),{create,act}=require('react-test-renderer');
 global.IS_REACT_ACT_ENVIRONMENT=true;
 const ui={Button:props=>React.createElement('button',props),Input:props=>React.createElement('input',props)};
-function load(file,imports,extra={}){const scope={exports:{},AbortController,URL,Event,...extra,require:name=>imports[name]??require(name)};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,scope);return scope.exports.default;}
+function load(file,imports,extra={}){const scope={exports:{},AbortController,URL,Event,...extra,require:name=>name==="@/lib/steam/onboarding.server"?{previewParticipationBlock:async()=>null}:name==="@/components/auth/SteamParticipationNotice"?{default:()=>null}:name==="@/lib/steam/onboarding-path"?require("../test-support/steam-onboarding-path.cjs"):imports[name]??require(name)};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,scope);return scope.exports.default;}
 
 for(const ru of [true,false])for(const ending of ['blocked','start','callback','timeout','verify'])for(const during of ['blocked','start'].includes(ending)?[false]:[true,false])test(`Steam ${ending} message follows language changes ${during?'during':'after'} waiting RU=${ru}`,async t=>{
  let language=ru?'ru':'en',poll,now=0,requests=0;const timers=new Set(),routes=[];

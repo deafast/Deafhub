@@ -27,7 +27,7 @@ async function readStatus(body:Action,signal:AbortSignal):Promise<Status>{
  return 'unavailable';
 }
 
-export default function SteamContactEmail(){
+export default function SteamContactEmail({onVerified}:{onVerified?:()=>void}={}){
  const ru=useLanguageStore(state=>state.language==='ru');
  const text=(r:string,e:string)=>ru?r:e;
  const [status,setStatus]=useState<Status>('checking');
@@ -59,7 +59,7 @@ export default function SteamContactEmail(){
   setStatus(result);setWorking(false);
   if(body.action==='status')setReady(result==='unverified');
   if(result==='sent')setAwaitingCode(true);
-  if(result==='verified'){setEmail('');setToken('');setReady(false);setAwaitingCode(false);}
+  if(result==='verified'){setEmail('');setToken('');setReady(false);setAwaitingCode(false);onVerified?.();}
   if(result==='expired'||result==='forbidden'){setReady(false);setAwaitingCode(false);}
  }
 
