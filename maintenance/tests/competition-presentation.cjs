@@ -36,6 +36,25 @@ for(const ru of [true,false]){
    assert.equal(view.root.findAllByType('history-test').length,0);
   }finally{await act(async()=>view.unmount());}
  });
+ test(`profile shows only an available dated OpenDota medal RU=${ru}`,async()=>{
+  const none={default:()=>null};const C=load('components/auth/PlayerDashboard.tsx',{'@/lib/provider-window':{openProviderWindow:()=>{}},'next/link':link,'next/image':{default:p=>React.createElement('img',p)},'@/components/r3f/AvatarView':none,'@/components/hub/SeasonRankingStatus':none,'@/components/hub/TournamentOperations':{ProfileAwards:none.default},'./SteamProfile':none,'./OrganizerAssignment':none,'./AuthPanel':none,'@/components/hub/HubPanel':{default:p=>React.createElement('hub-test',p)},'@/components/hub/MatchHistory':{default:()=>React.createElement('history-test')},'@/store/useLanguageStore':{useLanguageStore:f=>f({language:ru?'ru':'en'})}}).default;
+  let view;
+  const props={profile:{nickname:'QA',region:'europe'},googleConnected:false,steamId:null};
+  await act(async()=>{view=create(React.createElement(C,props));});
+  try{
+   assert.equal(view.root.findAllByProps({'aria-label':'Dota 2'}).length,0);
+   await act(async()=>view.update(React.createElement(C,{...props,dotaMedal:{tier:5,stars:3,observedAt:'2026-12-22T10:00:00.000Z'}})));
+   const dota=view.root.findByProps({'aria-label':'Dota 2'});
+   assert.doesNotMatch(JSON.stringify(view.toJSON()),/OpenDota/);
+   await act(async()=>dota.props.onClick());
+   const markup=JSON.stringify(view.toJSON());
+   assert.match(markup,ru?/Легенда/:/Legend/);
+   assert.match(markup,/OpenDota/);
+   assert.equal(view.root.findByProps({'aria-label':ru?'Звёзды':'Stars'}).children.join(''),'3 ★');
+   assert.match(markup,/2026-12-22T10:00:00.000Z/);
+   assert.equal(view.root.findAllByProps({'aria-label':'Counter-Strike 2'}).length,0);
+  }finally{await act(async()=>view.unmount());}
+ });
 }
 for(const ru of [true,false])test(`Dota branded header accepts the upper-right game switch RU=${ru}`,()=>{
  const html=renderToStaticMarkup(React.createElement(Overview,{game:'dota2',data:null,tournaments:[],ru,controls:React.createElement('button',null,'CS2')}));

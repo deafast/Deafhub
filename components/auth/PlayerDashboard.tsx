@@ -11,13 +11,18 @@ import SteamProfile from './SteamProfile';
 import {useLanguageStore} from '@/store/useLanguageStore';
 import type {PlayerProfile} from '@/lib/profile';
 import type {HubData} from '@/lib/hub-types';
+import type {OpenDotaMedal} from '@/lib/tournament/opendota-medal.server';
 import type {HistoryPage} from '@/lib/match-history';
 import {ProfileAwards} from '@/components/hub/TournamentOperations';
 import SeasonRankingStatus from '@/components/hub/SeasonRankingStatus';
 import styles from './PlayerDashboard.module.css';
 
 type Game={id:string;name:string;verifiedRank?:string;verifiedPremier?:string;verifiedFaceit?:string};
-type Props={profile:PlayerProfile;googleConnected:boolean;steamId:string|null;games?:Game[]};
+type Props={profile:PlayerProfile;googleConnected:boolean;steamId:string|null;games?:Game[];dotaMedal?:OpenDotaMedal|null};
+const dotaTiers = [
+ ['Рекрут','Herald'], ['Страж','Guardian'], ['Рыцарь','Crusader'], ['Герой','Archon'],
+ ['Легенда','Legend'], ['Властелин','Ancient'], ['Божество','Divine'], ['Титан','Immortal'],
+] as const;
 function usePrivateData<T>(path:string){
  const [value,setValue]=useState<T|null>(null);
  const [failed,setFailed]=useState(false);
@@ -32,8 +37,11 @@ function usePrivateData<T>(path:string){
  },[path,attempt]);
  return {value,failed,reload:()=>{setFailed(false);retry(n=>n+1)}};
 }
-export default function PlayerDashboard({profile,googleConnected,steamId,games:links=[]}:Props){
- const games=Array.from(new Map(links.filter(g=>g.id.trim()&&g.name.trim()).map(g=>[g.id,g])).values());
+export default function PlayerDashboard({profile,googleConnected,steamId,games:links=[],dotaMedal}:Props){
+ const gamesById=new Map(links.filter(g=>g.id.trim()&&g.name.trim()).map(g=>[g.id,g]));
+ const dotaTier=dotaMedal&&dotaTiers[dotaMedal.tier-1];
+ if(dotaTier&&!gamesById.has('dota2'))gamesById.set('dota2',{id:'dota2',name:'Dota 2'});
+ const games=Array.from(gamesById.values());
  const ru=useLanguageStore(s=>s.language==='ru');
  const t=(r:string,e:string)=>ru?r:e;
  const [active,setActive]=useState<'overview'|'history'|'organization'>('overview');
@@ -118,7 +126,11 @@ export default function PlayerDashboard({profile,googleConnected,steamId,games:l
  {games.length>1&&<button className={styles.toggle} aria-expanded={expanded} onClick={()=>expand(!expanded)}><Gamepad2 size={21}/>{t('Мои игры','My games')}<b>{games.length}</b><ChevronDown size={18}/></button>}
  <div className={games.length===1||expanded?styles.open:styles.closed}>
  {games.map(g=><button key={g.id} aria-label={g.name} aria-pressed={game===g.id} onClick={()=>select(game===g.id?'':g.id)}>{g.id==='dota2'?<Image src="/branding/game-logos/dota2.png" width={112} height={22} style={{width:112,height:'auto'}} alt=""/>:<>{gameIcon(g.id)}{g.name}</>}<ChevronDown size={16}/></button>)}
- {selected&&<div>{game==='cs2'&&(selected.verifiedPremier||selected.verifiedFaceit)?<>{selected.verifiedPremier&&<p>Premier · {selected.verifiedPremier}</p>}{selected.verifiedFaceit&&<p>FACEIT · {selected.verifiedFaceit}</p>}</>:<p>{selected.verifiedRank||t('Ранг недоступен','Rank unavailable')}</p>}
+ {selected&&<div>{game==='dota2'&&dotaMedal&&dotaTier?<p>
+ <strong>{dotaTier[ru?0:1]}{dotaMedal.stars>0&&<>{' '}<span aria-label={t('Звёзды','Stars')}>{dotaMedal.stars} ★</span></>}</strong><br/>
+ {t('Медаль по данным OpenDota от','OpenDota medal as of')}{' '}
+ <time dateTime={dotaMedal.observedAt}>{new Intl.DateTimeFormat(ru?'ru-RU':'en-GB',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(dotaMedal.observedAt))}</time>
+ </p>:game==='cs2'&&(selected.verifiedPremier||selected.verifiedFaceit)?<>{selected.verifiedPremier&&<p>Premier · {selected.verifiedPremier}</p>}{selected.verifiedFaceit&&<p>FACEIT · {selected.verifiedFaceit}</p>}</>:<p>{selected.verifiedRank||t('Ранг недоступен','Rank unavailable')}</p>}
  {count!==undefined&&<p>DEAF|HUB · {t('Матчей','Matches')}: {count}{history.value?.nextCursor?'+':''}</p>}
  <button onClick={()=>setActive('history')}>{t('История матчей','Match history')}</button></div>}
  </div></div>}
