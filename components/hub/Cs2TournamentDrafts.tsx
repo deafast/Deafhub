@@ -6,7 +6,9 @@ import {createClient} from '@/lib/supabase/client';
 type Draft = {id:string;title:string;rules:string;starts_at:string;roster_size?:number;revision?:number};
 type Save = {draft_request:string;draft_title:string;draft_rules:string;draft_start:string}
  & ({draft_roster:number}|{draft_id:string|null;expected_revision:number|null});
-type Pending = {type:'save';values:Save}|{type:'publish';draft:Draft}|{type:'catalog'};
+type EditCs2 = {draft_id:string;expected_revision:number;draft_roster:number}
+ & Pick<Save,'draft_request'|'draft_title'|'draft_rules'|'draft_start'>;
+type Pending = {type:'save';values:Save}|{type:'edit';values:EditCs2}|{type:'publish';draft:Draft}|{type:'catalog'};
 type Feedback = 'saved'|'published'|'unavailable'|'denied'|'invalid'|'unknown'|'catalog'|'changed'|null;
 type Client = NonNullable<ReturnType<typeof createClient>>;
 const field='block min-h-11 w-full rounded-lg border border-white/15 bg-background p-2';
@@ -46,7 +48,7 @@ export default function Cs2TournamentDrafts({ru,onPublished,game='cs2'}:
   }else if(code==='PGRST202'||code==='42883'){
    mark(null);
    setFeedback('unavailable');
-  }else if(fc&&code==='40001'){
+  }else if(code==='40001'){
    setDrafts(null);
    mark(null);
    setFeedback('changed');
@@ -72,7 +74,9 @@ export default function Cs2TournamentDrafts({ru,onPublished,game='cs2'}:
  }
 
  async function list(client:Client){
-  const response=await client.rpc(`hub_list_${game}_drafts`);
+  let response=await client.rpc(fc?'hub_list_fc_drafts':'hub_list_cs2_drafts_versioned');
+  if(!fc&&(response.error?.code==='PGRST202'||response.error?.code==='42883'))
+   response=await client.rpc('hub_list_cs2_drafts');
   if(!active.current)return false;
   if(response.error){
    if(response.status===401||response.error.code==='42501')failed(response.error.code,response.status);
@@ -101,24 +105,31 @@ export default function Cs2TournamentDrafts({ru,onPublished,game='cs2'}:
  async function perform(client:Client,operation:Pending){
   if(operation.type==='catalog'){await refreshCatalog();return;}
   setFeedback(null);
-  const response=operation.type==='save'
+  const response=operation.type==='edit'
+   ?await client.rpc('hub_edit_cs2_draft',operation.values)
+   :operation.type==='save'
    ?await client.rpc(`hub_save_${game}_draft`,operation.values)
-   :await client.rpc(`hub_publish_${game}_draft`,fc
+   :await client.rpc(!fc&&operation.draft.revision!==undefined?'hub_publish_cs2_draft_versioned':`hub_publish_${game}_draft`,fc||operation.draft.revision!==undefined
     ?{draft_id:operation.draft.id,expected_revision:operation.draft.revision}
     :{draft_id:operation.draft.id});
   if(!active.current)return;
   if(response.error){failed(response.error.code,response.status);return;}
   if(typeof response.data!=='string'||!response.data){setFeedback('unknown');return;}
-  if(operation.type==='save'){
+  if(operation.type==='save'||operation.type==='edit'){
    const {draft_title,draft_rules,draft_start}=operation.values;
    const draft:Draft={id:response.data,title:draft_title,rules:draft_rules,starts_at:draft_start,
-    ...('draft_roster' in operation.values
+    ...(operation.type==='edit'?{roster_size:operation.values.draft_roster,revision:operation.values.expected_revision+1}
+     :'draft_roster' in operation.values
      ?{roster_size:operation.values.draft_roster}
      :{revision:(operation.values.expected_revision??0)+1})};
    setDrafts(value=>[draft,...(value??[]).filter(item=>item.id!==draft.id)]);
    setEditing(null);
    mark(null);
    setFeedback('saved');
+   if(!fc&&operation.type==='save'){
+    try { await list(client); } catch { /* The saved draft remains available for a later list refresh. */ }
+    if(active.current)setFeedback(value=>value==='denied'?value:'saved');
+   }
   }else{
    setDrafts(value=>value?.filter(item=>item.id!==operation.draft.id)??null);
    mark({type:'catalog'});
@@ -149,6 +160,10 @@ export default function Cs2TournamentDrafts({ru,onPublished,game='cs2'}:
    setFeedback('invalid');return;
   }
   const fields={draft_request:crypto.randomUUID(),draft_title:title,draft_rules:rules,draft_start:startsAt.toISOString()};
+  if(!fc&&editing?.revision!==undefined){
+   start({type:'edit',values:{...fields,draft_id:editing.id,expected_revision:editing.revision,draft_roster:roster}});
+   return;
+  }
   start({type:'save',values:fc
    ?{...fields,draft_id:editing?.id??null,expected_revision:editing?.revision??null}
    :{...fields,draft_roster:roster}});
@@ -171,9 +186,9 @@ export default function Cs2TournamentDrafts({ru,onPublished,game='cs2'}:
   <p>{text('Черновик виден только вам. Регистрация откроется после отдельного действия.','Only you can see your draft. Open registration with a separate action.')}</p>
   <form key={editing?`${editing.id}:${editing.revision}`:'new'} className="space-y-3" onSubmit={save}>
    <label>{text('Название','Title')}<input className={field} name="title" minLength={3} maxLength={100} required defaultValue={editing?.title}/></label>
-   <label>{text('Начало (ваше местное время)','Start (your local time)')}<input className={field} type="datetime-local" name="starts_at" step={fc?1:undefined} required defaultValue={editing?localInputDate(editing.starts_at):undefined}/></label>
+   <label>{text('Начало (ваше местное время)','Start (your local time)')}<input className={field} type="datetime-local" name="starts_at" step={fc||editing?1:undefined} required defaultValue={editing?localInputDate(editing.starts_at):undefined}/></label>
    {fc?<p>{text('Индивидуальный формат · 1 игрок','Individual format · 1 player')}</p>
-   :<label>{text('Игроков в составе','Roster size')}<input className={field} type="number" name="roster_size" min={1} max={10} defaultValue={5} required/></label>}
+   :<label>{text('Игроков в составе','Roster size')}<input className={field} type="number" name="roster_size" min={1} max={10} defaultValue={editing?.roster_size??5} required/></label>}
    <label>{text('Регламент, критерии участия и контакт организатора','Rules, eligibility and organizer contact')}<textarea className={field} name="rules" minLength={20} maxLength={12000} required defaultValue={editing?.rules}/></label>
    <button className={button} disabled={busy||recovery!==null||Boolean(editing&&!drafts?.some(d=>d.id===editing.id&&d.revision===editing.revision))}>{editing?text('Сохранить изменения','Save changes'):text(`Сохранить черновик ${gameLabel}`,`Save ${gameLabel} draft`)}</button>
    {editing&&<button type="button" className={button} disabled={busy||recovery!==null} onClick={()=>setEditing(null)}>{text('Отменить редактирование','Cancel editing')}</button>}
@@ -190,7 +205,7 @@ export default function Cs2TournamentDrafts({ru,onPublished,game='cs2'}:
    <h4 className="break-words font-bold">{draft.title}</h4>
    <p>{new Date(draft.starts_at).toLocaleString(ru?'ru-RU':'en-GB',{timeZone:'UTC'})} UTC · {gameLabel} · {fc?'1×1':`${draft.roster_size}×${draft.roster_size}`}</p>
    <p className="whitespace-pre-wrap break-words">{draft.rules}</p>
-   {fc&&<button type="button" className={button} disabled={busy||recovery!==null} onClick={()=>setEditing(draft)}>{text('Редактировать черновик','Edit draft')}</button>}
+   {draft.revision!==undefined&&<button type="button" className={button} disabled={busy||recovery!==null} onClick={()=>setEditing(draft)}>{text('Редактировать черновик','Edit draft')}</button>}
    <button type="button" className={button} disabled={busy||recovery!==null||editing?.id===draft.id} onClick={()=>start({type:'publish',draft})}>{text('Открыть регистрацию','Open registration')}</button>
   </section>)}
  </details>;
