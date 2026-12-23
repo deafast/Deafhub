@@ -12,7 +12,7 @@ import DotaCupTile from './DotaCupTile';
 import TeamsDirectory from './TeamsDirectory';
 import FcRegistrationForm from './FcRegistrationForm';
 import DotaCupDrafts from './DotaCupDrafts';
-import Cs2TournamentDrafts from './Cs2TournamentDrafts';
+import TournamentDrafts from './Cs2TournamentDrafts';
 import OrganizerAttention from './OrganizerAttention';
 import SeasonRankingStatus from './SeasonRankingStatus';
 import GameFilter, { useGameFilter } from './GameFilter';
@@ -193,7 +193,7 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
   setRetrying(true);
   try{await load();}finally{if(active.current)setRetrying(false);}
  }
- const games=<><option value="dota2">Dota 2</option><option value="cs2">CS2</option><option value="fc">EA Sports FC</option></>;
+ const games=<><option value="dota2">Dota 2</option><option value="cs2">CS2</option>{!organizerView&&<option value="fc">EA Sports FC</option>}</>;
  const title={teams:text('Центр команд','Team center'),tournaments:text('Турниры','Tournaments'),matches:text('Матчи и результаты','Matches and results'),stats:text('Моя статистика DeafHub','My DeafHub statistics')}[section];
  const canManage=(t:HubData['tournaments'][number])=>data!==null&&(data.siteOwner===true||(t.organizer_id===data.userId&&(data.organizerGames?.includes(t.game)??data.organizer)));
  const filteredTournaments=data?filterTournaments(data,game,query,own).filter(t=>!organizerView||canManage(t)):[];
@@ -218,7 +218,7 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
  const nonLiveMatches=section==='matches'&&!own?data.matches.filter(match=>match.status!=='live'):[];
  const myTeams=data.teams.filter(t=>data.members.some(m=>m.team_id===t.id&&m.user_id===data.userId));
  const ownIds=new Set(data.ownEntryIds);
- const showFcDraftLimit=section==='tournaments'&&organizerView&&(data.siteOwner===true||data.organizerGames?.includes('fc')===true);
+ const canCreateFcDraft=section==='tournaments'&&organizerView&&(data.siteOwner===true||data.organizerGames?.includes('fc')===true);
  const canCreateCs2Draft=section==='tournaments'&&organizerView&&(data.siteOwner===true||data.organizerGames?.includes('cs2')===true);
  const canCreateDraft=section==='tournaments'&&organizerView&&(data.siteOwner===true||data.organizerGames?.includes('dota2')===true);
  function openDraft(){
@@ -277,7 +277,7 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
  <Heading className={section==='teams'?'text-3xl font-black uppercase italic tracking-tight sm:text-4xl':'text-2xl font-bold'}>{title}</Heading>
  {canCreateDraft&&<button type="button" className={button+' min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'} aria-controls={draftId} onClick={openDraft}>{text('+ Создать турнир Dota 2','+ Create Dota 2 tournament')}</button>}
  </div>
- {showFcDraftLimit&&<p className="text-sm text-white/70">{text('В EA Sports FC игроки подают заявки за себя. Черновик пока сохранить нельзя. Кнопка «Опубликовать турнир» сразу открывает регистрацию.','Players enter EA Sports FC tournaments individually. Drafts cannot be saved yet. Publish tournament opens registration immediately.')}</p>}
+ {canCreateFcDraft&&<TournamentDrafts key={'fc-drafts:'+data.userId} game="fc" ru={ru} onPublished={refreshCatalog}/>}
  {livePage&&refreshFailed?<div className="rounded-xl border border-white/15 p-4">
   <p role="status">{text('Не удалось обновить матчи. Показаны последние загруженные данные.','Could not update matches. Showing the last loaded data.')}</p>
   <button type="button" className="min-h-11 text-primary underline focus-visible:outline-2" disabled={refreshing} onClick={refreshLive}>{refreshing?text('Обновляем…','Updating…'):text('Повторить обновление','Retry update')}</button>
@@ -350,7 +350,7 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
  {section==='tournaments'?<>{organizerView&&<section id="organizer-rules" aria-labelledby="organizer-rules-title" className={card+' scroll-mt-24 space-y-3'}>
  <h3 id="organizer-rules-title" className="font-bold">{text('Регламенты','Rules')}</h3>
  {canCreateDraft&&<DotaCupDrafts key={data.userId} ru={ru} onPublished={refreshCatalog} detailsRef={draftPanel} id={draftId}/>}
- {canCreateCs2Draft&&<Cs2TournamentDrafts key={'cs2-drafts:'+data.userId} ru={ru} onPublished={refreshCatalog}/>}
+ {canCreateCs2Draft&&<TournamentDrafts key={'cs2-drafts:'+data.userId} ru={ru} onPublished={refreshCatalog}/>}
  <p className="font-semibold">{text('Опубликованные регламенты','Published rules')}</p>
  {visibleTournaments.some(t=>t.rules.trim())?<ul className="flex flex-wrap gap-2">
  {visibleTournaments.filter(t=>t.rules.trim()).map(t=><li key={t.id}>

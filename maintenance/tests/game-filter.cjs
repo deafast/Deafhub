@@ -26,7 +26,7 @@ for(const ru of [true,false])test(`game controls are accessible, all games suppo
 const Renderer=require('react-test-renderer');global.IS_REACT_ACT_ENVIRONMENT=true;
 const none={default:()=>null};
 function panel(ru,engine=none,teams=none,search='',globals={},fc=none){return load('components/hub/HubPanel.tsx',{
- 'next/link':{default:props=>React.createElement('a',props)},'./DotaDuelBanner':none,'./ProfileHonors':none,'./TournamentOverview':none,'./TournamentEngine':engine,'./TeamsDirectory':teams,'./FcRegistrationForm':fc,'./SeasonRankingStatus':none,'./DotaCupDrafts':none,'./Cs2TournamentDrafts':{default:()=>React.createElement('cs2-drafts')},'./OrganizerAttention':none,
+ 'next/link':{default:props=>React.createElement('a',props)},'./DotaDuelBanner':none,'./ProfileHonors':none,'./TournamentOverview':none,'./TournamentEngine':engine,'./TeamsDirectory':teams,'./FcRegistrationForm':fc,'./SeasonRankingStatus':none,'./DotaCupDrafts':none,'./Cs2TournamentDrafts':{default:({game='cs2'})=>React.createElement(game+'-drafts')},'./OrganizerAttention':none,
  './MatchNotices':load('components/hub/MatchNotices.tsx',{'next/link':{default:props=>React.createElement('a',props)}}),'./DotaCupTile':none,'./LiveMatches':load('components/hub/LiveMatches.tsx',{'next/link':{default:props=>React.createElement('a',props)}}),
  './TournamentOperations':{default:props=>React.createElement('button',{onClick:()=>void props.onSaved().catch(()=>{})},'QA refresh'),ProfileAwards:()=>null},
  './GameFilter':{default:GameFilter,useGameFilter:()=>React.useState('all')},'@/lib/tournament-filters':filters,
@@ -355,24 +355,21 @@ test('the organizer cabinet shows CS2 drafts only to the owner or a CS2 organize
  }
 });
 
-test('EA FC organizer sees the individual draft limitation and retains individual creation',async t=>{
+test('EA FC drafts appear only in the organizer cabinet for the owner and FC organizers',async t=>{
  const original=global.fetch;
  t.after(()=>{global.fetch=original;});
  const Component=panel(false);
- for(const game of ['fc','cs2']){
-  global.fetch=async()=>Response.json({...hubFixture(),organizerGames:[game]});
+ for(const [organizerGames,siteOwner,organizerView,expected] of [
+  [['fc'],false,true,true],[['cs2'],false,true,false],[[],true,true,true],
+  [[],false,true,false],[['fc'],false,false,false],
+ ]){
+  global.fetch=async()=>Response.json({...hubFixture(),siteOwner,organizerGames,organizer:siteOwner||organizerGames.length>0});
   let view;
-  await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,{section:'tournaments',organizerView:true}));});
+  await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,{section:'tournaments',organizerView}));});
   try{
-   assert.equal(JSON.stringify(view.toJSON()).includes('Players enter EA Sports FC tournaments individually.'),game==='fc');
-   assert.doesNotMatch(JSON.stringify(view.toJSON()),/Save EA Sports FC draft/);
-   if(game==='fc'){
-    const selector=view.root.findByProps({name:'game'});
-    await Renderer.act(async()=>selector.props.onChange({target:{value:'fc'}}));
-    const size=view.root.findByProps({name:'roster_size'});
-    assert.equal(size.props.defaultValue,1);
-    assert.equal(size.props.readOnly,true);
-   }
+   assert.equal(view.root.findAllByType('fc-drafts').length,Number(expected));
+   const selector=view.root.findAllByProps({name:'game'})[0];
+   if(selector)assert.equal(selector.findAllByType('option').some(option=>option.props.value==='fc'),!organizerView);
   }finally{await Renderer.act(async()=>view.unmount());}
  }
 });
