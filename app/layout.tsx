@@ -69,7 +69,6 @@ export const metadata: Metadata = {
 import Providers from "@/components/shared/Providers";
 import Header from "@/components/shell/Header";
 import BottomNav from "@/components/shell/BottomNav";
-import Preloader from "@/components/shared/PreloaderV8";
 
 export default function RootLayout({
   children,
@@ -82,7 +81,6 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground min-h-screen flex flex-col`}
       >
         <Providers>
-          <Preloader />
           <Header />
           <main className="min-w-0 flex-1 pb-20 md:pb-0">{children}</main>
           <BottomNav />
