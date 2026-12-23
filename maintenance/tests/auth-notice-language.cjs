@@ -25,7 +25,7 @@ for(const ru of [true,false])for(const ending of ['blocked','start','callback','
  if(poll){popup.location.href=ending==='callback'?'https://preview.example/sign-in?error=steam':'https://steamcommunity.com/openid/login';now=180001;await act(async()=>poll());}
  if(!during)await switchLanguage();
  const expected={
-  blocked:ru?'Allow the sign-in popup and try again.':'Разрешите всплывающее окно для входа и нажмите ещё раз.',
+  blocked:ru?'Allow popups for this site and select the Steam button again.':'Разрешите всплывающие окна для сайта и нажмите кнопку Steam ещё раз.',
   start:ru?'Could not start sign-in. Please try again.':'Не удалось начать вход. Попробуйте ещё раз.',
   callback:ru?'Sign-in was not completed. Please try again.':'Вход не завершён. Попробуйте ещё раз.',
   timeout:ru?'Sign-in was not completed. Please try again.':'Вход не завершён. Попробуйте ещё раз.',
@@ -43,9 +43,9 @@ const emailCases={
  rateRequest:{mode:'login',code:'over_request_rate_limit',text:['Слишком много попыток. Повторите позже.','Too many attempts. Please try again later.']},
  address:{mode:'forgot',code:'email_address_not_authorized',text:['Отправка писем на этот адрес пока недоступна в тестовой версии.','Email delivery to this address is not available in this preview yet.']},
  weak:{mode:'signup',code:'weak_password',text:['Выберите более надёжный пароль.','Please choose a stronger password.']},
- login:{mode:'login',code:'unknown',text:['Не удалось войти. Проверьте почту, пароль и подтверждение адреса.','Could not sign in. Check your email, password and email confirmation.']},
+ login:{mode:'login',code:'unknown',text:['Не удалось войти. Проверьте адрес и пароль. Если вы ещё не подтвердили почту, откройте ссылку из письма.','Could not sign in. Check your email address and password. If you have not confirmed your email yet, open the link in the confirmation email.']},
  request:{mode:'forgot',code:'unknown',text:['Не удалось выполнить запрос. Повторите попытку позже.','Could not complete the request. Please try again later.']},
- recovery:{mode:'forgot',success:true,text:['Если для этой почты доступно восстановление, вы получите письмо со ссылкой. Проверьте также папку «Спам».','If password recovery is available for this email, you will receive a link. Please also check spam.']},
+ recovery:{mode:'forgot',success:true,text:['Если для этого адреса доступно восстановление, ищите письмо со ссылкой в почте и в папке «Спам».','If password recovery is available for this address, look for the reset link in your inbox or spam folder.']},
  reset:{mode:'reset',success:true,text:['Пароль изменён. Теперь можно войти с новым паролем.','Password updated. You can now sign in with your new password.']},
  resetSignout:{mode:'reset',text:['Пароль изменён, но не удалось выйти. Повторите выход через меню аккаунта.','Password updated, but sign-out failed. Try signing out from the account menu.']},
 };
