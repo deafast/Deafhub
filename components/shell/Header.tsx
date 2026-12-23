@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useLanguageStore } from '@/store/useLanguageStore';
 import AccountButton from '@/components/auth/AccountButton';
+import Preloader from '@/components/shared/PreloaderV8';
 
 
 const GB_FLAG = (
@@ -43,14 +44,14 @@ export default function Header() {
                 {/* Left: Logo */}
                 <div className="flex items-center gap-4">
                     <Link href="/" className="flex items-center gap-2 sm:gap-4 group">
-                        <Image
+                        <Preloader home={pathname === "/"}><Image
                             src="/branding/approved-2026-10-28/wordmark-tagline.png"
                             alt="DeafHub Esports"
                             width={610}
                             height={115}
                             priority
                             className="h-auto w-[120px] sm:w-[180px]"
-                        />
+                        /></Preloader>
                     </Link>
                 </div>
 
