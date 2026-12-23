@@ -6,10 +6,10 @@ const ts=require('typescript');
 const vm=require('node:vm');
 const React=require('react');
 const {renderToStaticMarkup}=require('react-dom/server');
-function load(file,imports={}) {
+function load(file,imports={},globals={}) {
  const source=readFileSync(resolve(__dirname,'../..',file),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- const scope={exports:{},AbortController,URLSearchParams,window:{location:{search:''}},fetch:(...args)=>global.fetch(...args),require:name=>name==='./MatchResultRow'?require('../test-support/match-result-row.cjs'):imports[name]||(name.endsWith('.css')?{default:new Proxy({},{get:(_,key)=>key})}:require(name))};
+ const scope={exports:{},AbortController,URLSearchParams,window:{location:{search:''}},...globals,fetch:(...args)=>global.fetch(...args),require:name=>name==='./MatchResultRow'?require('../test-support/match-result-row.cjs'):imports[name]||(name.endsWith('.css')?{default:new Proxy({},{get:(_,key)=>key})}:require(name))};
  vm.runInNewContext(compiled,scope);return scope.exports;
 }
 const filters=load('lib/tournament-filters.ts');
@@ -25,18 +25,82 @@ for(const ru of [true,false])test(`game controls are accessible, all games suppo
 });
 const Renderer=require('react-test-renderer');global.IS_REACT_ACT_ENVIRONMENT=true;
 const none={default:()=>null};
-function panel(ru,engine=none,teams=none){return load('components/hub/HubPanel.tsx',{
+function panel(ru,engine=none,teams=none,globals={}){return load('components/hub/HubPanel.tsx',{
  'next/link':{default:props=>React.createElement('a',props)},'./DotaDuelBanner':none,'./ProfileHonors':none,'./TournamentOverview':none,'./TournamentEngine':engine,'./TeamsDirectory':teams,'./FcRegistrationForm':none,'./SeasonRankingStatus':none,
  './DotaCupTile':none,'./LiveMatches':load('components/hub/LiveMatches.tsx',{'next/link':{default:props=>React.createElement('a',props)}}),
  './TournamentOperations':{default:props=>React.createElement('button',{onClick:()=>void props.onSaved()},'QA refresh'),ProfileAwards:()=>null},
  './GameFilter':{default:GameFilter,useGameFilter:()=>React.useState('all')},'@/lib/tournament-filters':filters,
  '@/lib/tournament/fc-levels':{fcLevelLabel:value=>value},'@/lib/hub-history':load('lib/hub-history.ts'),
  '@/store/useLanguageStore':{useLanguageStore:selector=>selector({language:(typeof ru==='function'?ru():ru)?'ru':'en'})},
- }).default;}
+ },globals).default;}
 function hubFixture(){return {userId:'me',organizer:true,engineIds:[],engines:[],matches:[],stats:{matches:0,wins:0,draws:0},steamId:null,invites:[],ownEntryIds:['entry'],
  teams:[{id:'team',name:'PRIVATE REGISTERED TEAM',game:'cs2',captain_id:'me'}],members:[{team_id:'team',user_id:'me',nickname:'PRIVATE PLAYER'}],
  entries:[{id:'entry',team_id:'team',tournament_id:'event',status:'pending'}],
  tournaments:[{id:'event',game:'cs2',title:'PRIVATE TOURNAMENT',organizer_id:'me',starts_at:'2027-01-01T12:00:00Z',status:'open',rules:'Published tournament regulation',rules_version:'rules',roster_size:5}]};}
+
+test('ported Live refresh preserves the last result, pauses while hidden and recovers',async t=>{
+ const original=global.fetch;
+ let interval,listener,finish,view;
+ const requests=[];
+ const document={visibilityState:'visible',addEventListener:(_,fn)=>{listener=fn;},removeEventListener:()=>{listener=undefined;}};
+ const fixture=status=>Response.json({...hubFixture(),matches:[
+  {id:'m',entry_a:'entry',entry_b:'other',status,tournament_id:'event',starts_at:'2027-01-01T10:00:00Z',score_a:2,score_b:1},
+ ]});
+ global.fetch=async (_url,{signal})=>{
+  requests.push(signal);
+  if(requests.length===1)return fixture('live');
+  return new Promise(resolve=>{finish=resolve;});
+ };
+ t.after(async()=>{global.fetch=original;if(view)await Renderer.act(async()=>view.unmount());});
+ const Component=panel(false,none,none,{document,setInterval(fn,ms){assert.equal(ms,45_000);interval=fn;return 1;},clearInterval(){interval=undefined;}});
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,{section:'matches'}));});
+ document.visibilityState='hidden';
+ await Renderer.act(async()=>{listener();interval();});
+ assert.equal(requests.length,1);
+ document.visibilityState='visible';
+ await Renderer.act(async()=>{listener();interval();});
+ assert.equal(requests.length,2);
+ await Renderer.act(async()=>finish(Response.json({}, {status:503})));
+ const rendered=()=>JSON.stringify(view.toJSON());
+ assert.match(rendered(),/Showing the last loaded data/);
+ assert.match(rendered(),/In progress/);
+ const retry=view.root.findByProps({children:'Retry update'}).props.onClick;
+ await Renderer.act(async()=>{retry();retry();});
+ assert.equal(requests.length,3);
+ await Renderer.act(async()=>finish(fixture('finished')));
+ assert.match(rendered(),/2 : 1/);
+ assert.doesNotMatch(rendered(),/Showing the last loaded data/);
+ await Renderer.act(async()=>interval());
+ await Renderer.act(async()=>view.unmount());
+ view=null;
+ assert.ok(requests.at(-1).aborted);
+ assert.equal(listener,undefined);
+ assert.equal(interval,undefined);
+});
+
+test('ported catalog blocks duplicate writes after a saved response and failed refresh',async t=>{
+ const original=global.fetch;
+ let view,gets=0,posts=0;
+ global.fetch=async (_url,options)=>{
+  if(options.method==='POST'){posts++;return Response.json({saved:true});}
+  if(++gets===2)return Response.json({}, {status:503});
+  return Response.json(hubFixture());
+ };
+ t.after(async()=>{global.fetch=original;if(view)await Renderer.act(async()=>view.unmount());});
+ const Component=panel(false);
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,{section:'tournaments'}));});
+ const button=label=>view.root.findAllByType('button').find(node=>node.children.join('')===label);
+ const submit=button('Approve').props.onClick;
+ await Renderer.act(async()=>submit());
+ assert.equal(button('Approve').props.disabled,true);
+ await Renderer.act(async()=>submit());
+ assert.equal(posts,1);
+ const retry=button('Retry list refresh').props.onClick;
+ await Renderer.act(async()=>{retry();retry();});
+ assert.equal(gets,3);
+ assert.equal(posts,1);
+ assert.equal(button('Approve').props.disabled,false);
+});
 for(const ru of [true,false])test(`LFP session expiry clears the parent catalog and rejects late refresh RU=${ru}`,async t=>{
  const original=global.fetch;let finish,calls=0,signal;global.fetch=(_url,options)=>{calls++;if(calls===1)return Promise.resolve(Response.json(hubFixture()));signal=options.signal;return new Promise(resolve=>{finish=resolve;});};t.after(()=>{global.fetch=original;});
  const Teams={default:props=>React.createElement('team-test',props,'PRIVATE INVITE')};const Component=panel(ru,none,Teams);let view,pending;
