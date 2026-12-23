@@ -28,7 +28,7 @@ const none={default:()=>null};
 function panel(ru,engine=none,teams=none,search='',globals={},fc=none){return load('components/hub/HubPanel.tsx',{
  'next/link':{default:props=>React.createElement('a',props)},'./DotaDuelBanner':none,'./ProfileHonors':none,'./TournamentOverview':none,'./TournamentEngine':engine,'./TeamsDirectory':teams,'./FcRegistrationForm':fc,'./SeasonRankingStatus':none,'./DotaCupDrafts':none,'./OrganizerAttention':none,
  './MatchNotices':load('components/hub/MatchNotices.tsx',{'next/link':{default:props=>React.createElement('a',props)}}),'./DotaCupTile':none,'./LiveMatches':load('components/hub/LiveMatches.tsx',{'next/link':{default:props=>React.createElement('a',props)}}),
- './TournamentOperations':{default:props=>React.createElement('button',{onClick:()=>void props.onSaved()},'QA refresh'),ProfileAwards:()=>null},
+ './TournamentOperations':{default:props=>React.createElement('button',{onClick:()=>void props.onSaved().catch(()=>{})},'QA refresh'),ProfileAwards:()=>null},
  './GameFilter':{default:GameFilter,useGameFilter:()=>React.useState('all')},'@/lib/tournament-filters':filters,
  '@/lib/tournament/fc-levels':{fcLevelLabel:value=>value},'@/lib/hub-history':load('lib/hub-history.ts'),
  '@/store/useLanguageStore':{useLanguageStore:selector=>selector({language:(typeof ru==='function'?ru():ru)?'ru':'en'})},
