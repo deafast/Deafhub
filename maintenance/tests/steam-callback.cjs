@@ -8,7 +8,7 @@ const {NextRequest,NextResponse}=require('next/server');
 
 function load(file,imports={},env={}){
  const compiled=ts.transpileModule(readFileSync(resolve(__dirname,'../..',file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- const scope={exports:{},URL,URLSearchParams,Buffer,AbortSignal,fetch,process:{env},require:name=>Object.hasOwn(imports,name)?imports[name]:require(name)};
+ const scope={exports:{},URL,URLSearchParams,Buffer,AbortSignal,fetch,process:{env},require:name=>name==='@/lib/steam/onboarding-path'?require('../test-support/steam-onboarding-path.cjs'):Object.hasOwn(imports,name)?imports[name]:require(name)};
  vm.runInNewContext(compiled,scope);return scope.exports;
 }
 const openid=load('lib/steam/openid.ts');
@@ -65,24 +65,24 @@ function fixture(options={}){
   const request=new NextRequest(`${origin}/auth/steam/callback?${params}`,{headers:{cookie:`dh-steam-state=${cookies.state||''}; dh-steam-user=${cookies.user||''}`}});
   const result=await route.GET(request);
   assert.equal(result.headers.get('cache-control'),'private, no-store');assert.equal(result.headers.get('referrer-policy'),'no-referrer');
-  for(const name of ['dh-steam-state','dh-steam-user'])assert.equal(result.cookies.get(name).value,'');
+  for(const name of ['dh-steam-state','dh-steam-user','dh-steam-next'])assert.equal(result.cookies.get(name).value,'');
   assert.ok(!result.headers.get('location').includes('test-only-session-token'));
   return new URL(result.headers.get('location'));
  }
  return {calls,run};
 }
 test('verified assertion links only the current DEAF|HUB account without a Web API key',async()=>{
- const f=fixture();assert.equal((await f.run()).pathname,'/auth/complete');assert.equal(f.calls.provider,1);
+ const f=fixture();const complete=await f.run();assert.equal(complete.pathname,'/auth/complete');assert.equal(complete.searchParams.get('provider'),'steam');assert.equal(complete.searchParams.get('next'),'/profile');assert.equal(f.calls.provider,1);
  assert.deepEqual(f.calls.claims.map(row=>({...row})),[{steam_id:id,user_id:'hub-user'}]);
  assert.equal(f.calls.created,0);assert.equal(f.calls.generated.length,0);
  assert.match(f.calls.nonces[0].nonce_hash,/^[0-9a-f]{64}$/);assert.equal(Object.keys(f.calls.nonces[0]).join(','),'nonce_hash');
 });
 test('native Steam sign-in creates the server-owned link and establishes a session internally',async()=>{
- const f=fixture({current:null});assert.equal((await f.run()).pathname,'/auth/complete');assert.equal(f.calls.created,1);
+ const f=fixture({current:null});const complete=await f.run();assert.equal(complete.pathname,'/auth/complete');assert.equal(complete.searchParams.get('provider'),'steam');assert.equal(complete.searchParams.get('next'),'/profile');assert.equal(f.calls.created,1);
  assert.equal(f.calls.claims[0].user_id,'new-user');assert.equal(f.calls.generated.length,1);assert.equal(f.calls.otp[0].token_hash,'test-only-session-token');
 });
 test('returning Steam user signs into the linked account without creating or relinking',async()=>{
- const f=fixture({current:null,owner:'existing-owner'});assert.equal((await f.run()).pathname,'/auth/complete');
+ const f=fixture({current:null,owner:'existing-owner'});const complete=await f.run();assert.equal(complete.pathname,'/auth/complete');assert.equal(complete.searchParams.get('provider'),'steam');assert.equal(complete.searchParams.get('next'),'/profile');
  assert.equal(f.calls.created,0);assert.equal(f.calls.claims.length,0);assert.equal(f.calls.otp.length,1);
 });
 for(const kind of ['missing-state','wrong-state','duplicate','forged-id','wrong-return','cancel'])test(`forged or unsuccessful callback fails before account access: ${kind}`,async()=>{
@@ -112,7 +112,7 @@ for(const [name,options,cookies] of [
  const f=fixture(options);assert.equal((await f.run(assertion(),cookies)).search,'?error=steam');assert.equal(f.calls.otp.length,0);
 });
 test('an idempotent repeat of the same account pair does not transfer ownership',async()=>{
- const f=fixture({owner:'hub-user',claimConflict:true});assert.equal((await f.run()).pathname,'/auth/complete');assert.equal(f.calls.otp.length,0);
+ const f=fixture({owner:'hub-user',claimConflict:true});const complete=await f.run();assert.equal(complete.pathname,'/auth/complete');assert.equal(complete.searchParams.get('provider'),'steam');assert.equal(complete.searchParams.get('next'),'/profile');assert.equal(f.calls.otp.length,0);
 });
 test('new-account insert conflict cleans up only its newly created user',async()=>{
  const f=fixture({current:null,claimConflict:true});assert.equal((await f.run()).search,'?error=steam');assert.deepEqual(f.calls.deleted,['new-user']);assert.equal(f.calls.otp.length,0);

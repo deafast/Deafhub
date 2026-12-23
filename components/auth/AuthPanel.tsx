@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useLanguageStore } from '@/store/useLanguageStore';
 import { Button } from '@/components/ui/button';
+import { steamOnboardingPath, steamReturnPath } from '@/lib/steam/onboarding-path';
 
 const steamErrors = {
     popup: ['Разрешите всплывающее окно для входа и нажмите ещё раз.', 'Allow the sign-in popup and try again.'],
@@ -48,7 +49,8 @@ export default function AuthPanel({ steamOnly = false }: { steamOnly?: boolean }
         try {
             popup.sessionStorage.setItem('deafhub-auth-popup', '1');
             if (cancelled) return;
-            popup.location.href = '/auth/steam';
+            const next = new URLSearchParams(window.location.search).get('next');
+            popup.location.href = '/auth/steam?next='+encodeURIComponent(steamReturnPath(next));
             const started = Date.now();
             let checking = false;
             timer = setInterval(async () => {
@@ -77,7 +79,7 @@ export default function AuthPanel({ steamOnly = false }: { steamOnly?: boolean }
                         stop();
                         setBusy(false);
                         window.dispatchEvent(new Event('deafhub:auth-complete'));
-                        router.replace('/profile');
+                        router.replace(steamOnly ? '/profile' : steamOnboardingPath(next));
                         router.refresh();
                     } else if (Date.now() - started > 180000) {
                         stop();

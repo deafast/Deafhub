@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { validState, verifySteam } from '@/lib/steam/openid';
 import { claimSteamAccount } from '@/lib/steam/link';
+import { steamReturnPath } from '@/lib/steam/onboarding-path';
 export const runtime='nodejs';
 export async function GET(request:NextRequest) {
  let target='/sign-in?error=steam';
@@ -56,10 +57,10 @@ export async function GET(request:NextRequest) {
    const {error:sessionError}=await client.auth.verifyOtp({token_hash:data.properties.hashed_token,type:'magiclink'});
    if (sessionError) throw sessionError;
   }
-  target='/auth/complete';
+  target='/auth/complete?provider=steam&next='+encodeURIComponent(steamReturnPath(request.cookies.get('dh-steam-next')?.value));
  } catch { console.error('deafhub.steam.callback_failed', {stage}); /* Fixed stage names only. No assertions, credentials or account details. */ }
  const response=NextResponse.redirect(new URL(target,request.url));
- for (const name of ['dh-steam-state','dh-steam-user']) response.cookies.set(name,'',{maxAge:0,path:'/auth/steam'});
+ for (const name of ['dh-steam-state','dh-steam-user','dh-steam-next']) response.cookies.set(name,'',{maxAge:0,path:'/auth/steam'});
  response.headers.set('Cache-Control','private, no-store');
  response.headers.set('Referrer-Policy','no-referrer');
  return response;
