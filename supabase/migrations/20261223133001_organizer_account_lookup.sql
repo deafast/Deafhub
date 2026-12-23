@@ -17,7 +17,8 @@ begin
 
  normalized := pg_catalog.lower(pg_catalog.btrim(lookup_email));
  if normalized is null or pg_catalog.char_length(normalized) not between 3 and 254
-    or normalized !~ '^[^@[:space:]]+@[^@[:space:]]+$' then
+    or normalized !~ '^[^@[:space:]]+@[^@[:space:]]+$'
+    or normalized like '%@steam.deafhub.invalid' then
   return null;
  end if;
 

@@ -15,6 +15,7 @@ function fixture(role,{result=uuid,error=null}={}){
  const calls=[];
  const route=load('app/api/organizer-account-lookup/route.ts',{
   'next/server':{NextResponse:{json:(value,options)=>Response.json(value,options)}},
+  '@/lib/steam/session-email':require('../../lib/steam/session-email.ts'),
   '@/lib/request-body':require('../test-support/request-body.cjs'),
   '@/lib/supabase/server':{createClient:async()=>({
    auth:{getUser:async()=>({data:{user:role==='guest'?null:{id:uuid}},error:null})},
@@ -109,4 +110,17 @@ for(const ru of [true,false])test(`owner form keeps lookup, selection and assign
  await act(async()=>search());
  assert.match(JSON.stringify(view.toJSON()),ru?/Совпадение по подтверждённой почте не найдено/:/No matching account with a confirmed email/);
  assert.equal(assignments.length,1);
+});
+
+test('owner lookup treats the reserved Steam domain as unavailable email proof',async()=>{
+ const f=fixture('owner');
+ const response=await f.send({email:'  76561198000000001@STEAM.DEAFHUB.INVALID  '});
+ assert.equal(response.status,200);
+ assert.deepEqual(await response.json(),{id:null});
+ assert.deepEqual(f.calls.map(x=>x.name),['hub_is_site_owner']);
+ const sql=fs.readFileSync('supabase/migrations/20261223133001_organizer_account_lookup.sql','utf8');
+ const gate=sql.indexOf("normalized like '%@steam.deafhub.invalid'");
+ assert.ok(gate>sql.indexOf('if auth.uid() is null')&&gate<sql.indexOf('from auth.users'));
+ const normal=fixture('owner');
+ assert.deepEqual(await (await normal.send({email:'player@steam.deafhub.invalid.example.test'})).json(),{id:uuid});
 });

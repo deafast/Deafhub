@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
+import { isSteamSessionEmail } from '@/lib/steam/session-email';
 import { declaredBodyTooLarge, readBoundedJson } from '@/lib/request-body';
 
 const payload = z.strictObject({ email: z.string().trim().max(254).email() });
@@ -28,6 +29,7 @@ export async function POST(request: NextRequest) {
   if (body.tooLarge) return reply({ error: 'Request too large' }, 413);
   const parsed = payload.safeParse(body.value);
   if (!parsed.success) return reply({ error: 'Invalid email' }, 400);
+  if (isSteamSessionEmail(parsed.data.email)) return reply({ id: null });
 
   const result = await client.rpc('hub_lookup_organizer_account', { lookup_email: parsed.data.email });
   if (result.error) {
