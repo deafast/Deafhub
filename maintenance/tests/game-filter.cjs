@@ -285,3 +285,12 @@ for(const ru of [true,false])test(`banner game switch contains three games witho
  const html=renderToStaticMarkup(React.createElement(GameFilter,{value:'cs2',onChange:()=>{},ru,hideAll:true}));
  assert.equal((html.match(/type="button"/g)||[]).length,3);assert.doesNotMatch(html,/Все игры|All games/);assert.match(html,/aria-pressed="true"[^>]*>.*CS2/);
 });
+
+test('disabled game controls retain accessible names and selection',()=>{
+ const html=renderToStaticMarkup(React.createElement(GameFilter,{value:'dota2',onChange:()=>{},ru:true,hideAll:true,disabled:true}));
+ assert.equal((html.match(/<button[^>]* disabled=""/g)||[]).length,3);
+ assert.equal((html.match(/aria-pressed="true"/g)||[]).length,1);
+ assert.match(html,/aria-label="Dota 2"/);
+ assert.match(html,/aria-label="CS2"/);
+ assert.match(html,/aria-label="EA Sports FC 27"/);
+});
