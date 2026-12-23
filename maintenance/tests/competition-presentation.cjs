@@ -67,3 +67,14 @@ for(const game of ['cs2','fc'])for(const ru of [true,false])test(`game backdrop 
  assert.match(html,new RegExp('data-game-banner="'+game+'"'));assert.match(html,/gameHeader/);assert.match(html,/<button>Dota 2<\/button>/);assert.equal((html.match(/<strong>—<\/strong>/g)||[]).length,3);assert.doesNotMatch(html,/<table|season-01|dota2-deafhub-header/);
  if(game==='fc')assert.match(html,/EA Sports FC 27/);
 });
+
+for(const ru of [true,false])test(`catalog renders semantic UTC dates and status for desktop styling RU=${ru}`,()=>{
+ const events=[{id:'a',title:'Long tournament name without abbreviation',game:'dota2',status:'open',starts_at:'2027-01-01T10:00:00Z'},{id:'b',title:'Another tournament',game:'dota2',status:'finished',starts_at:'invalid'}];
+ const html=renderToStaticMarkup(React.createElement(Overview,{game:'dota2',data:{tournaments:events,entries:[],matches:[]},tournaments:events,ru}));
+ assert.ok(html.includes('Long tournament name without abbreviation'));
+ assert.match(html,/<time dateTime="2027-01-01T10:00:00Z">/i);
+ assert.match(html,/data-event-status="open"/);
+ assert.match(html,/data-event-status="finished"/);
+ assert.match(html,ru?/Дата не указана/:/Date unavailable/);
+ assert.doesNotMatch(html,/Invalid Date/);
+});

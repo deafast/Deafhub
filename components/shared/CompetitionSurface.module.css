@@ -94,3 +94,13 @@
  .surface:has([data-game-banner=dota2])::after{background-size:220px 420px,280px 540px,340px 650px,400px 720px,100% 100%}
  .surface:has([data-game-banner=cs2])::after,.surface:has([data-game-banner=fc])::after{background-size:280px 540px,400px 720px,100% 100%}
 }
+
+@media(min-width:1100px){
+ .catalog [data-event-date],
+ .catalog [data-event-name] small,
+ .eventTable time,
+ .eventTable [data-event-status]{
+  font-size:14px;
+  line-height:20px;
+ }
+}
