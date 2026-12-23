@@ -1,5 +1,5 @@
 const {readFileSync}=require('node:fs');const vm=require('node:vm');const ts=require('typescript');const test=require('node:test');const assert=require('node:assert/strict');
-function load(file,imports={}){const code=ts.transpileModule(readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;const scope={exports:{},Error,URL,Headers,Response,AbortController,FormData:class{constructor(values){this.values=values;}get(key){return this.values[key]??null;}},setTimeout,clearTimeout,fetch:(...args)=>global.fetch(...args),require:name=>name==='@/lib/request-body'?require('../test-support/request-body.cjs'):imports[name]||require(name)};vm.runInNewContext(code,scope);return scope.exports;}
+function load(file,imports={},globals={}){const code=ts.transpileModule(readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;const scope={exports:{},Error,URL,Headers,Response,AbortController,FormData:class{constructor(values){this.values=values;}get(key){return this.values[key]??null;}},setTimeout,clearTimeout,fetch:(...args)=>global.fetch(...args),...globals,require:name=>name==='@/lib/request-body'?require('../test-support/request-body.cjs'):imports[name]||require(name)};vm.runInNewContext(code,scope);return scope.exports;}
 const openDisputes=load('lib/tournament/open-disputes.ts');
 const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');let user={id:uuid(1)},calls=[],failure=null;
 const client={auth:{getUser:async()=>({data:{user},error:null})},rpc:async(name,args)=>{calls.push({name,args});return {data:{saved:true},error:failure};}};
@@ -171,4 +171,109 @@ test('ambiguous CS2 referee save never reports success and retry clears private 
  assert.equal(posts,2);
  assert.match(screen(),/Sign in to continue/);
  assert.doesNotMatch(screen(),/QA private evidence|Accept score as referee|Saved\./);
+});
+
+function attentionClock(start=1000){
+ const timers=new Map(), listeners=new Set();
+ let now=start;
+ const document={
+  visibilityState:'visible',
+  addEventListener(type,fn){assert.equal(type,'visibilitychange');listeners.add(fn);},
+  removeEventListener(type,fn){assert.equal(type,'visibilitychange');listeners.delete(fn);},
+ };
+ const globals={
+  Date:{now:()=>now,parse:Date.parse},document,
+  setTimeout(fn,delay){const key=Symbol();timers.set(key,{fn,at:now+delay});return key;},
+  clearTimeout(key){timers.delete(key);},
+ };
+ return {globals,timers,listeners,advance(to){
+  now=to;
+  for(const [key,timer] of [...timers])if(timer.at<=now){timers.delete(key);timer.fn();}
+ },visibility(value){document.visibilityState=value;listeners.forEach(listener=>listener());}};
+}
+
+for(const ru of [true,false])test(`organizer attention rereads check-in at opening and closing RU=${ru}`,async t=>{
+ const clock=attentionClock(),requests=[];
+ const checkin={window:{enabled:true,opens_at:new Date(2000).toISOString(),closes_at:new Date(3000).toISOString()},
+  roster:[{admission:'approved',checkin_enabled:true,checked_in:false}]};
+ let view,unavailable=false;
+ const Attention=load('components/hub/OrganizerAttention.tsx',{'@/lib/tournament/open-disputes':openDisputes},{
+  ...clock.globals,fetch:async(url)=>{requests.push(url);return unavailable?new Response(null,{status:503}):Response.json(checkin);},
+ }).default;
+ const props={event:{id:'qa',status:'open'},ru,launched:false,pending:0,onOpen:()=>{}};
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(Attention,props));});
+ t.after(async()=>Renderer.act(async()=>view.unmount()));
+ const screen=()=>JSON.stringify(view.toJSON());
+ assert.match(screen(),ru?/Нет задач/:/No tasks/);
+ await Renderer.act(async()=>clock.advance(2000));
+ assert.equal(requests.length,2);
+ assert.match(screen(),ru?/Ждут check-in.*1/:/Players yet to check in.*1/);
+ unavailable=true;
+ await Renderer.act(async()=>clock.advance(3000));
+ assert.equal(requests.length,3);
+ assert.match(screen(),ru?/Не удалось проверить задачи/:/Could not check tournament tasks/);
+ assert.doesNotMatch(screen(),/Нет задач|No tasks|Ждут check-in|Players yet to check in/);
+ unavailable=false;
+ await Renderer.act(async()=>view.root.findByType('button').props.onClick());
+ assert.equal(requests.length,4);
+ assert.match(screen(),ru?/Нет задач/:/No tasks/);
+});
+
+test('organizer attention refreshes when visible without parallel batches and discards obsolete context',async t=>{
+ const clock=attentionClock(),requests=[];
+ let view;
+ const Attention=load('components/hub/OrganizerAttention.tsx',{'@/lib/tournament/open-disputes':openDisputes},{
+  ...clock.globals,fetch:(url,{signal})=>new Promise(resolve=>requests.push({url,signal,resolve})),
+ }).default;
+ const props={event:{id:'qa-old',status:'open'},ru:false,launched:false,pending:0,onOpen:()=>{}};
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(Attention,props));});
+ t.after(async()=>{if(view)await Renderer.act(async()=>view.unmount());});
+ const data={window:{enabled:true,opens_at:new Date(2000).toISOString(),closes_at:new Date(3000).toISOString()},
+  roster:[{admission:'approved',checkin_enabled:true,checked_in:false}]};
+ await Renderer.act(async()=>requests[0].resolve(Response.json(data)));
+ await Renderer.act(async()=>{clock.visibility('hidden');clock.advance(2100);});
+ assert.equal(requests.length,1);
+ await Renderer.act(async()=>{clock.visibility('visible');clock.visibility('visible');});
+ assert.equal(requests.length,2);
+ await Renderer.act(async()=>view.update(React.createElement(Attention,{...props,event:{id:'qa-new',status:'open'}})));
+ assert.equal(requests[1].signal.aborted,true);
+ assert.match(requests[2].url,/qa-new$/);
+ await Renderer.act(async()=>requests[2].resolve(new Response(null,{status:401})));
+ await Renderer.act(async()=>requests[1].resolve(Response.json(data)));
+ const screen=()=>JSON.stringify(view.toJSON());
+ assert.match(screen(),/Sign in again/);
+ assert.doesNotMatch(screen(),/Players yet to check in|No tasks/);
+ await Renderer.act(async()=>{clock.visibility('hidden');clock.visibility('visible');});
+ assert.equal(requests.length,4);
+ await Renderer.act(async()=>view.unmount());
+ view=null;
+ assert.equal(requests[3].signal.aborted,true);
+ assert.equal(clock.listeners.size,0);
+ assert.equal(clock.timers.size,0);
+ await Renderer.act(async()=>requests[3].resolve(Response.json(data)));
+});
+
+test('organizer attention updates launched disputes on visibility and cancels pending siblings on 401',async t=>{
+ const clock=attentionClock(),requests=[];
+ let view;
+ const Attention=load('components/hub/OrganizerAttention.tsx',{'@/lib/tournament/open-disputes':openDisputes},{
+  ...clock.globals,fetch:(url,{signal})=>new Promise(resolve=>requests.push({url,signal,resolve})),
+ }).default;
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(Attention,{event:{id:'qa',status:'closed'},ru:true,launched:true,pending:0,onOpen:()=>{}}));});
+ t.after(async()=>Renderer.act(async()=>view.unmount()));
+ const reports={userId:'owner',referees:[],reports:[{id:'one',match_id:'U1.0',is_current:true,decided_by:null}],
+  confirmations:[{report_id:'one',accepted:false}]};
+ const engine={state:{matches:[{id:'U1.0',a:'team-a',b:'team-b',status:'ready'}]}};
+ assert.equal(requests.length,3);
+ await Renderer.act(async()=>{
+  for(const entry of requests)entry.resolve(Response.json(entry.url.includes('results')?reports:entry.url.includes('engine')?engine:{players:[]}));
+ });
+ assert.match(JSON.stringify(view.toJSON()),/Открытые споры.*1/);
+ await Renderer.act(async()=>{clock.visibility('hidden');clock.visibility('visible');clock.visibility('visible');});
+ assert.equal(requests.length,6);
+ await Renderer.act(async()=>requests[4].resolve(new Response(null,{status:401})));
+ assert.ok(requests.slice(3).every(entry=>entry.signal.aborted));
+ await Renderer.act(async()=>{requests[3].resolve(Response.json(reports));requests[5].resolve(Response.json({players:[]}));});
+ assert.match(JSON.stringify(view.toJSON()),/Войдите снова/);
+ assert.doesNotMatch(JSON.stringify(view.toJSON()),/Открытые споры|Нет задач/);
 });
