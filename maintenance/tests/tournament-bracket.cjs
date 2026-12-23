@@ -28,3 +28,21 @@ for(const ru of [true,false])for(const count of [4,8,12,32])test(`bracket real t
 test('group phase never invents a playoff bracket',()=>{
  const s={matches:[{stage:'group:A'}]};const html=renderToStaticMarkup(React.createElement(Bracket,{state:s,ru:true,name:id=>id}));assert.match(html,/после завершения групп/);assert.ok(!html.includes('<article'));
 });
+
+test('Dota bracket keeps long names and scores visible without hover',()=>{
+ const entries=['a','b','c','d'];
+ const state=engine.createTournament('dota2',entries,{format:'single',grandFinal:'single',bestOf:3,groups:[],qualify:2,points:{win:3,draw:1,loss:0}});
+ const match=state.matches.find(m=>m.status==='ready');
+ const finished=engine.transition(state,{type:'result',match:match.id,result:{kind:'played',a:2,b:1},invalidate:false,reason:'Synthetic reported score'});
+ const longName='DeafHubTeamWithALongName'.repeat(3);
+ const render=state=>renderToStaticMarkup(React.createElement(Bracket,{state,ru:true,name:id=>id===match.a?longName:id}));
+ const dota=render(finished);
+ assert.ok(dota.includes(longName));
+ assert.ok(!dota.includes('title="'+longName+'"'));
+ assert.match(dota,/overflow-wrap:anywhere/);
+ assert.match(dota,/<span class="shrink-0 tabular-nums">2<\/span>/);
+ assert.match(dota,/tabindex="0"/);
+ const cs2=render({...finished,game:'cs2'});
+ assert.match(cs2,/class="truncate" title=/);
+ assert.doesNotMatch(cs2,/overflow-wrap:anywhere/);
+});
