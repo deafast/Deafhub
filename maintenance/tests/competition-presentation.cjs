@@ -89,7 +89,7 @@ test('Dota cup draft save keeps publishing as a separate action',async t=>{
  const calls=[];
  let refreshed=false,view;
  const Drafts=load('components/hub/DotaCupDrafts.tsx',{
-  '@/lib/supabase/client':{createClient:()=>({rpc:async(name,payload)=>{calls.push({name,payload});return {data:'qa-draft'};}})},
+  '@/lib/supabase/client':{createClient:()=>({rpc:async(name,payload)=>{calls.push({name,payload});return {data:name==='hub_save_dota_cup_draft'?'qa-draft':'qa-cup'};}})},
  },{FormData:class{get(name){return {title:'QA cup',rules:'QA rules for this isolated tournament',starts_at:'2099-01-01T10:00'}[name];}}}).default;
  await act(async()=>{view=create(React.createElement(Drafts,{ru:false,id:'draft',detailsRef:React.createRef(),onPublished:async()=>{refreshed=true;}}));});
  t.after(async()=>act(async()=>view.unmount()));
@@ -101,4 +101,95 @@ test('Dota cup draft save keeps publishing as a separate action',async t=>{
  await act(async()=>publish.props.onClick());
  assert.deepEqual(calls.map(x=>x.name),['hub_save_dota_cup_draft','hub_publish_dota_cup_draft']);
  assert.equal(refreshed,true);
+});
+
+for(const confirmed of [true,false])test(`Dota draft recovery never repeats an ${confirmed?'acknowledged publication':'unconfirmed save'}`,async t=>{
+ const draft={id:'qa-draft',title:'QA cup',rules:'QA rules for this isolated tournament',starts_at:'2099-01-01T10:00:00Z'};
+ const calls=[];
+ let view,reads=0,refreshes=0,finish,release;
+ const client={
+  rpc:async(name)=>{
+   calls.push(name);
+   if(confirmed&&name==='hub_save_dota_cup_draft')return {data:draft.id};
+   if(calls.length>(confirmed?2:1))return new Promise(()=>{});
+   return new Promise((resolve,reject)=>{finish=()=>confirmed?resolve({data:'qa-cup'}):reject(new Error('Connection lost'));});
+  },
+  from:table=>{
+   assert.equal(table,'hub_dota_cup_drafts');
+   const query={select:()=>query,is:()=>query,order:()=>query,limit:()=>{
+    reads++;
+    if(!confirmed&&reads===1)return Promise.resolve({data:[draft]});
+    return new Promise(resolve=>{const previous=release;release=()=>{previous?.();resolve({data:[]});};});
+   }};
+   return query;
+  },
+ };
+ const Drafts=load('components/hub/DotaCupDrafts.tsx',{'@/lib/supabase/client':{createClient:()=>client}},{
+  Error,FormData:class{get(name){return {...draft,starts_at:'2099-01-01T10:00'}[name];}},
+ }).default;
+ const props={ru:confirmed,id:'draft',detailsRef:React.createRef(),onPublished:async()=>{
+  refreshes++;
+  if(refreshes===1)throw Error('Competition service unavailable');
+ }};
+ await act(async()=>{view=create(React.createElement(Drafts,props));});
+ t.after(async()=>act(async()=>view.unmount()));
+ const button=label=>view.root.findAllByType('button').find(node=>node.children.join('')===label);
+ const save=()=>view.root.findByType('form').props.onSubmit({preventDefault(){},currentTarget:{}});
+ const inputs=view.root.findByProps({name:'rules'});
+ const screen=()=>JSON.stringify(view.toJSON());
+ if(confirmed)await act(async()=>save());
+ const action=confirmed?button('Опубликовать и открыть регистрацию').props.onClick:save;
+ await act(async()=>{action();action();});
+ assert.equal(calls.length,confirmed?2:1);
+ await act(async()=>finish());
+ assert.match(screen(),confirmed?/Кубок опубликован, но каталог/:/Could not confirm that the draft was saved/);
+ assert.equal(view.root.findByProps({name:'rules'}),inputs);
+ assert.equal(view.root.findByType('form').findByType('button').props.disabled,confirmed);
+ if(!confirmed){
+  assert.match(screen(),/QA cup/);
+  assert.doesNotMatch(screen(),/Draft saved\./);
+  assert.equal(refreshes,0);
+  return;
+ }
+ const retry=button('Повторить обновление').props.onClick;
+ await act(async()=>{action();retry();retry();});
+ assert.equal(reads,1);
+ assert.equal(calls.length,2);
+ await act(async()=>release());
+ assert.equal(refreshes,2);
+ assert.match(screen(),/Кубок опубликован/);
+ assert.doesNotMatch(screen(),/catalog could not|но каталог/);
+});
+
+for(const tournamentId of ['qa-cup',null])test(`Dota draft recovery checks its exact ID after an unknown publish result (${tournamentId?'linked':'unlinked'})`,async t=>{
+ const draft={id:'qa-draft',title:'QA cup',rules:'QA rules for this isolated tournament',starts_at:'2099-01-01T10:00:00Z'};
+ const lookups=[],writes=[];
+ let view,parentReads=0,publishStarted=false;
+ const client={
+  rpc:async(name,payload)=>{publishStarted=true;writes.push(payload);assert.equal(name,'hub_publish_dota_cup_draft');throw Error('Connection lost');},
+  from:()=>{
+   const query={select:()=>query,eq:(key,value)=>{lookups.push([key,value]);return query;},
+    maybeSingle:async()=>({data:{tournament_id:tournamentId}}),
+    is:()=>query,order:()=>query,limit:async()=>({data:tournamentId&&publishStarted?[]:[draft]})};
+   return query;
+  },
+ };
+ const Drafts=load('components/hub/DotaCupDrafts.tsx',{'@/lib/supabase/client':{createClient:()=>client}}).default;
+ await act(async()=>{view=create(React.createElement(Drafts,{ru:false,id:'draft',detailsRef:React.createRef(),onPublished:async()=>{parentReads++;}}));});
+ t.after(async()=>act(async()=>view.unmount()));
+ const button=label=>view.root.findAllByType('button').find(node=>node.children.join('')===label);
+ await act(async()=>button('Load saved drafts').props.onClick());
+ await act(async()=>button('Publish and open registration').props.onClick());
+ assert.equal(writes.length,1);
+ assert.deepEqual(lookups,[['id','qa-draft']]);
+ assert.equal(parentReads,1);
+ const screen=JSON.stringify(view.toJSON());
+ if(tournamentId){
+  assert.match(screen,/Cup published/);
+  assert.equal(button('Publish and open registration'),undefined);
+ }else{
+  assert.doesNotMatch(screen,/Cup published/);
+  assert.match(screen,/Could not confirm publication/);
+  assert.ok(button('Publish and open registration'));
+ }
 });

@@ -349,7 +349,7 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
  </section>}
  {section==='tournaments'?<>{organizerView&&<section id="organizer-rules" aria-labelledby="organizer-rules-title" className={card+' scroll-mt-24 space-y-3'}>
  <h3 id="organizer-rules-title" className="font-bold">{text('Регламенты','Rules')}</h3>
- {canCreateDraft&&<DotaCupDrafts ru={ru} onPublished={load} detailsRef={draftPanel} id={draftId}/>}
+ {canCreateDraft&&<DotaCupDrafts key={data.userId} ru={ru} onPublished={refreshCatalog} detailsRef={draftPanel} id={draftId}/>}
  <p className="font-semibold">{text('Опубликованные регламенты','Published rules')}</p>
  {visibleTournaments.some(t=>t.rules.trim())?<ul className="flex flex-wrap gap-2">
  {visibleTournaments.filter(t=>t.rules.trim()).map(t=><li key={t.id}>
