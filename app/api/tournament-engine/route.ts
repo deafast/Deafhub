@@ -11,14 +11,14 @@ const config=z.object({
  format:z.enum(['single','double']),grandFinal:z.enum(['reset','single']),bestOf:z.union([z.literal(1),z.literal(3),z.literal(5)]),
  fcScore:z.literal('goals').optional(),
  bronzeMatch:z.boolean().optional(),
- groups:z.array(z.object({id:z.string().regex(/^[A-Z0-9_-]{1,12}$/),entries:z.array(uuid).min(2).max(64)})).max(32),
+ groups:z.array(z.object({id:z.string().regex(/^[A-Z0-9_-]{1,12}$/),entries:z.array(uuid).min(2).max(100)})).max(32),
  qualify:z.number().int().min(1).max(32),
  points:z.object({win:z.number().int().min(0).max(100),draw:z.number().int().min(0).max(100),loss:z.number().int().min(0).max(100)}),
 });
 const command=z.discriminatedUnion('type',[
  z.object({type:z.literal('schedule'),match:z.string().min(1).max(64),scheduledAt:z.string().datetime().nullable(),reason:z.string().trim().min(3).max(500)}),
- z.object({type:z.literal('launch'),config,entries:z.array(uuid).min(2).max(64)}),
- z.object({type:z.literal('qualify'),ties:z.record(z.string(),z.array(uuid).max(64))}),
+ z.object({type:z.literal('launch'),config,entries:z.array(uuid).min(2).max(100)}),
+ z.object({type:z.literal('qualify'),ties:z.record(z.string(),z.array(uuid).max(100))}),
  z.object({type:z.literal('result'),match:z.string().max(64),result:z.discriminatedUnion('kind',[
   z.object({kind:z.literal('played'),a:z.number().int().min(0).max(1000),b:z.number().int().min(0).max(1000),penalties:z.object({a:z.number().int().min(0).max(1000),b:z.number().int().min(0).max(1000)}).optional()}),
   z.object({kind:z.literal('forfeit'),loser:uuid}),
@@ -50,6 +50,9 @@ export async function POST(req:NextRequest) {
  ]);
  if([t,role,stored,prior].some(r=>r.error))return reply({error:'Tournament engine unavailable'},503);
  if(t.data?.organizer_id!==user.id||!role.data)return reply({error:'Organizer required'},403);
+ const capacity=t.data.game==='fc'?100:64;
+ if(p.command.type==='launch'&&(p.command.entries.length>capacity||p.command.config.groups.some(group=>group.entries.length>capacity)))return reply({error:`Choose 2–${capacity} unique approved entries`},400);
+ if(p.command.type==='qualify'&&Object.values(p.command.ties).some(entries=>entries.length>capacity))return reply({error:'Invalid group order'},400);
  if(prior.data) {
   // JSONB comparison happens in the RPC; this also handles keys in a different order.
   const {data,error:retryError}=await admin.rpc('hub_engine_commit',{tid:p.tournament_id,actor:user.id,expected:p.revision,request_id:p.request_id,command:p.command,next_state:stored.data?.state});
