@@ -48,35 +48,51 @@ export async function GET(request:NextRequest) {
  if(error||!user) return NextResponse.json({error:'Sign in required'},{status:401,headers});
  const selected=request?.nextUrl.searchParams.get('tournament')||null;
  if(selected&&!uuid.safeParse(selected).success)return NextResponse.json({error:'Invalid tournament'},{status:400,headers});
+ const organizerView=request?.nextUrl.searchParams.get('view')==='organizer';
+ const access=organizerView?await client.rpc('hub_organizer_access'):null;
+ if(access?.error)return NextResponse.json({error:'Competition setup is not complete'},{status:503,headers});
+ const organizerGames=game.array().safeParse(access?.data?.games);
+ const assignedGames=organizerGames.success?organizerGames.data:[];
+ const siteOwner=access?.data?.siteOwner===true;
+ if(organizerView&&!siteOwner&&!assignedGames.length)return NextResponse.json({error:'Organizer required'},{status:403,headers});
+
+ const tournamentQuery=client.from('hub_tournaments').select('*').order('starts_at');
+ const scopedQuery=organizerView&&!siteOwner?tournamentQuery.eq('organizer_id',user.id).in('game',assignedGames):tournamentQuery;
+ const scopedTournaments=organizerView?await (selected?scopedQuery.eq('id',selected):scopedQuery).limit(500):null;
+ if(scopedTournaments?.error)return NextResponse.json({error:'Competition setup is not complete'},{status:503,headers});
+ if(organizerView&&selected&&!scopedTournaments?.data?.length)return NextResponse.json({error:'Organizer required'},{status:403,headers});
+ const scopedIds=scopedTournaments?.data?.map(t=>t.id)??[];
+ const restrictTeams=Boolean(selected)||organizerView;
  // A history link loads its exact tournament instead of relying on the first 500 events.
- const [selectedEntries,ownCaptainTeams]=selected?await Promise.all([
-  client.from('hub_entries').select('*').eq('tournament_id',selected).limit(5000),
+ const [selectedEntries,ownCaptainTeams]=restrictTeams?await Promise.all([
+  selected?client.from('hub_entries').select('*').eq('tournament_id',selected).limit(5000)
+   :scopedIds.length?client.from('hub_entries').select('*').in('tournament_id',scopedIds).limit(5000)
+   :Promise.resolve({data:[],error:null}),
   client.from('hub_teams').select('id').eq('captain_id',user.id).limit(500),
  ]):[null,null];
  if(selectedEntries?.error||ownCaptainTeams?.error)return NextResponse.json({error:'Competition setup is not complete'},{status:503,headers});
  // Include an unregistered captain's team when opening a direct tournament link.
  const selectedTeams=[...new Set([...(selectedEntries?.data||[]).map(e=>e.team_id).filter((id):id is string=>Boolean(id)),...(ownCaptainTeams?.data||[]).map(team=>team.id)])];
  const teamsQuery=client.from('hub_teams').select('*').order('created_at',{ascending:false});
- const tournamentQuery=client.from('hub_tournaments').select('*').order('starts_at');
  const matchesQuery=client.from('hub_matches').select('*').order('starts_at',{ascending:false});
  const enginesQuery=client.from('hub_engines').select('tournament_id,revision,state');
  const results=await Promise.all([
-  selected?(selectedTeams.length?teamsQuery.in('id',selectedTeams).limit(500):Promise.resolve({data:[],error:null})):teamsQuery.limit(500),
-  readMembers(client,selected?selectedTeams:null),
-  (selected?tournamentQuery.eq('id',selected):tournamentQuery).limit(500),
+  restrictTeams?(selectedTeams.length?teamsQuery.in('id',selectedTeams).limit(500):Promise.resolve({data:[],error:null})):teamsQuery.limit(500),
+  readMembers(client,restrictTeams?selectedTeams:null),
+  scopedTournaments||(selected?tournamentQuery.eq('id',selected):tournamentQuery).limit(500),
   selectedEntries||client.from('hub_entries').select('*').limit(5000),
-  (selected?matchesQuery.eq('tournament_id',selected):matchesQuery).limit(500),
+  organizerView?(scopedIds.length?matchesQuery.in('tournament_id',scopedIds).limit(500):Promise.resolve({data:[],error:null})):(selected?matchesQuery.eq('tournament_id',selected):matchesQuery).limit(500),
   client.from('hub_invites').select('*'),
   client.from('hub_entry_players').select('entry_id').eq('user_id',user.id),
-  client.rpc('hub_organizer_access'),
+  access||client.rpc('hub_organizer_access'),
   client.from('steam_accounts').select('steam_id').eq('user_id',user.id).maybeSingle(),
-  (selected?enginesQuery.eq('tournament_id',selected):enginesQuery).limit(500),
+  organizerView?(scopedIds.length?enginesQuery.in('tournament_id',scopedIds).limit(500):Promise.resolve({data:[],error:null})):(selected?enginesQuery.eq('tournament_id',selected):enginesQuery).limit(500),
   client.from('hub_all_player_stats').select('matches,wins,draws').eq('user_id',user.id).maybeSingle(),
  ]);
  if(results.some(r=>r.error)) return NextResponse.json({error:'Competition setup is not complete'},{status:503,headers});
  const [teams,members,tournaments,entries,matches,invites,ownEntries,organizer,steam,engines,stats]=results;
  let teamRows=teams.data||[];
- if(!selected){
+ if(!restrictTeams){
   const visibleIds=new Set(teamRows.map(team=>team.id));
   const missingOwn=[...new Set((members.data||[]).filter(member=>member.user_id===user.id&&!visibleIds.has(member.team_id)).map(member=>member.team_id))];
   if(missingOwn.length){

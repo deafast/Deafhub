@@ -88,11 +88,15 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
   const current=()=>active.current&&!controller.signal.aborted&&generation===loadGeneration.current;
   const acceptCurrent=()=>{if(current())return true;if(strict)throw new Error('Catalog refresh superseded');return false;};
   const selected=new URLSearchParams(window.location.search).get('tournament');
-  return fetch('/api/hub'+(selected?'?tournament='+encodeURIComponent(selected):''),{cache:'no-store',signal:controller.signal})
+  const params=new URLSearchParams();
+  if(selected)params.set('tournament',selected);
+  if(organizerView)params.set('view','organizer');
+  const query=params.toString();
+  return fetch('/api/hub'+(query?'?'+query:''),{cache:'no-store',signal:controller.signal})
    .then(async response=>{if(!acceptCurrent())return;setUnauth(response.status===401);if(response.status===401){sessionGeneration.current++;setData(null);setNotice(false);}if(!response.ok)throw new Error(response.status===401?'Sign in required':'Competition service unavailable');const value=await response.json();if(acceptCurrent()){setData(value);setError('');}})
    .catch(e=>{if(current())setError(e instanceof Error?e.message:'Unavailable');if(strict)throw e;})
    .finally(()=>{if(current())setLoading(false);});
- },[]);
+ },[organizerView]);
  const refreshCatalog=useCallback(()=>load(true),[load]);
  useEffect(()=>{active.current=true;void load();return()=>{active.current=false;invalidateLoads();};},[load,invalidateLoads]);
  async function mutate(payload:Record<string,unknown>) {

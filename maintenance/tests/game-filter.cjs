@@ -6,10 +6,10 @@ const ts=require('typescript');
 const vm=require('node:vm');
 const React=require('react');
 const {renderToStaticMarkup}=require('react-dom/server');
-function load(file,imports={}) {
+function load(file,imports={},search='') {
  const source=readFileSync(resolve(__dirname,'../..',file),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- const scope={exports:{},AbortController,URLSearchParams,window:{location:{search:''}},fetch:(...args)=>global.fetch(...args),require:name=>name==='./MatchResultRow'?require('../test-support/match-result-row.cjs'):imports[name]||(name.endsWith('.css')?{default:new Proxy({},{get:(_,key)=>key})}:require(name))};
+ const scope={exports:{},AbortController,URLSearchParams,window:{location:{search}},fetch:(...args)=>global.fetch(...args),require:name=>name==='./MatchResultRow'?require('../test-support/match-result-row.cjs'):imports[name]||(name.endsWith('.css')?{default:new Proxy({},{get:(_,key)=>key})}:require(name))};
  vm.runInNewContext(compiled,scope);return scope.exports;
 }
 const filters=load('lib/tournament-filters.ts');
@@ -25,14 +25,14 @@ for(const ru of [true,false])test(`game controls are accessible, all games suppo
 });
 const Renderer=require('react-test-renderer');global.IS_REACT_ACT_ENVIRONMENT=true;
 const none={default:()=>null};
-function panel(ru,engine=none,teams=none){return load('components/hub/HubPanel.tsx',{
+function panel(ru,engine=none,teams=none,search=''){return load('components/hub/HubPanel.tsx',{
  'next/link':{default:props=>React.createElement('a',props)},'./DotaDuelBanner':none,'./ProfileHonors':none,'./TournamentOverview':none,'./TournamentEngine':engine,'./TeamsDirectory':teams,'./FcRegistrationForm':none,'./SeasonRankingStatus':none,'./DotaCupDrafts':none,'./OrganizerAttention':none,
  './MatchNotices':none,'./DotaCupTile':none,'./LiveMatches':load('components/hub/LiveMatches.tsx',{'next/link':{default:props=>React.createElement('a',props)}}),
  './TournamentOperations':{default:props=>React.createElement('button',{onClick:()=>void props.onSaved()},'QA refresh'),ProfileAwards:()=>null},
  './GameFilter':{default:GameFilter,useGameFilter:()=>React.useState('all')},'@/lib/tournament-filters':filters,
  '@/lib/tournament/fc-levels':{fcLevelLabel:value=>value},'@/lib/hub-history':load('lib/hub-history.ts'),
  '@/store/useLanguageStore':{useLanguageStore:selector=>selector({language:(typeof ru==='function'?ru():ru)?'ru':'en'})},
- }).default;}
+ },search).default;}
 function hubFixture(){return {userId:'me',organizer:true,engineIds:[],engines:[],matches:[],stats:{matches:0,wins:0,draws:0},steamId:null,invites:[],ownEntryIds:['entry'],
  teams:[{id:'team',name:'PRIVATE REGISTERED TEAM',game:'cs2',captain_id:'me'}],members:[{team_id:'team',user_id:'me',nickname:'PRIVATE PLAYER'}],
  entries:[{id:'entry',team_id:'team',tournament_id:'event',status:'pending'}],
@@ -340,4 +340,23 @@ test('EA FC organizer sees the individual draft limitation and retains individua
    }
   }finally{await Renderer.act(async()=>view.unmount());}
  }
+});
+
+test('organizer workspace sends the scoped read on a direct tournament link',async t=>{
+ const original=global.fetch;
+ const requests=[];
+ global.fetch=async (url)=>{
+  requests.push(url);
+  return Response.json({error:'Organizer required'},{status:403});
+ };
+ const Component=panel(true,none,none,'?tournament=foreign-tournament');
+ let view;
+ t.after(async()=>{global.fetch=original;if(view)await Renderer.act(async()=>view.unmount());});
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,{section:'tournaments',organizerView:true}));});
+ const url=new URL(requests[0],'https://preview.example');
+ assert.equal(url.pathname,'/api/hub');
+ assert.equal(url.searchParams.get('view'),'organizer');
+ assert.equal(url.searchParams.get('tournament'),'foreign-tournament');
+ assert.equal(requests.length,1);
+ assert.equal(view.root.findAllByProps({'data-tournament-card':''}).length,0);
 });
