@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),test=require('node:test'),assert=require('node:assert/strict');
 const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0'),tid=uuid(1),team=uuid(2);
-function fixture(count,{cap=1000,guest=false,failAt=Infinity,repeat=false,selected=false,emptySelected=false,ownerInData=false,ownTeamFails=false,organizerAccess=null,selectedId=null,events=[]}={}){
+function fixture(count,{cap=1000,guest=false,failAt=Infinity,repeat=false,selected=false,emptySelected=false,ownerInData=false,ownTeamFails=false,organizerAccess=null,selectedId=null,events=[],rows={},now=0,viewerOverride=null}={}){
  const members=Array.from({length:count},(_,i)=>({team_id:uuid(2+Math.floor(i/10)),user_id:uuid(10000+i),nickname:'Player '+i}));
  const calls=[];let memberQueries=0;
  const client={rpc:async()=>({data:organizerAccess||{games:[]},error:null}),auth:{getUser:async()=>({data:{user:guest?null:{id:uuid(ownerInData?10000:9000)}},error:null})},from:table=>{
@@ -12,15 +12,16 @@ function fixture(count,{cap=1000,guest=false,failAt=Infinity,repeat=false,select
      const rows=f.in?members.filter(m=>f.in[1].includes(m.team_id)):members;
      const offset=repeat?0:f.offset;return {data:rows.slice(offset,offset+Math.min(f.size,cap)),error:null};
     }
+    if(rows[table])return {data:rows[table].filter(row=>Object.entries(f.filters).every(([key,value])=>row[key]===value)),error:null};
     if(table==='hub_tournaments')return {data:events.filter(event=>Object.entries(f.filters).every(([key,value])=>event[key]===value)&&(!f.in||f.in[1].includes(event[f.in[0]]))),error:null};
     if(table==='hub_teams'&&(f.in||f.eq?.[0]==='captain_id')&&ownerInData)return ownTeamFails?{data:null,error:{message:'PRIVATE TEAM ERROR'}}:{data:[{id:team,name:'Own team',game:'cs2',captain_id:uuid(10000)}],error:null};
     return {data:table==='hub_entries'&&selected&&!emptySelected?[{id:uuid(3),team_id:team,tournament_id:tid}]:[],error:null};
    }).then(resolve,reject);
   }};return q;
  }};
- const scope={exports:{},require:name=>name==='@/lib/request-body'?require('../test-support/request-body.cjs'):name==='next/server'?{NextResponse:{json:(value,init)=>Response.json(value,init)}}:name==='@/lib/supabase/server'?{createClient:async()=>client}:require(name)};
+ const scope={exports:{},Date:{now:()=>now},require:name=>name==='@/lib/tournament/site-match-notices'?require('../test-support/site-match-notices.cjs'):name==='@/lib/request-body'?require('../test-support/request-body.cjs'):name==='next/server'?{NextResponse:{json:(value,init)=>Response.json(value,init)}}:name==='@/lib/supabase/server'?{createClient:async()=>client}:require(name)};
  vm.runInNewContext(ts.transpileModule(fs.readFileSync('app/api/hub/route.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,scope);
- return {calls,get:()=>scope.exports.GET({nextUrl:new URL('https://preview.example/api/hub'+(organizerAccess?'?view=organizer'+(selectedId?'&tournament='+selectedId:''):selected?'?tournament='+tid:''))})};
+ return {calls,get:()=>scope.exports.GET({nextUrl:new URL('https://preview.example/api/hub'+(organizerAccess?'?view=organizer'+(selectedId?'&tournament='+selectedId:''):selected?'?tournament='+tid:viewerOverride?'?viewer='+viewerOverride:''))})};
 }
 test('catalog reads 2000 roster memberships beyond a server response cap with stable ordering',async()=>{
  const f=fixture(2000),response=await f.get();assert.equal(response.status,200);const body=await response.json();assert.equal(body.members.length,2000);assert.equal(new Set(body.members.map(m=>m.team_id+'/'+m.user_id)).size,2000);assert.ok(f.calls.filter(c=>c.table==='hub_members').every(c=>c.orders.join(',')==='team_id,user_id'));assert.match(response.headers.get('cache-control'),/no-store/);
@@ -62,4 +63,40 @@ test('organizer workspace scopes direct and catalog reads before fetching tourna
  }
  const owner=fixture(0,{organizerAccess:{siteOwner:true,games:[]},selectedId:events[2].id,events});
  assert.equal((await owner.get()).status,200);
+});
+
+test('hub returns a 30-minute reminder only for the verified viewer’s approved stored entry',async()=>{
+ const now=Date.parse('2027-01-03T18:00:00Z');
+ const event={id:tid,game:'cs2',title:'QA bracket',status:'closed',starts_at:'2027-01-03T18:10:00Z'};
+ const a={id:uuid(20),tournament_id:tid,team_id:uuid(30),status:'approved'};
+ const b={id:uuid(21),tournament_id:tid,team_id:uuid(31),status:'approved'};
+ const match={id:'U1.0',a:a.id,b:b.id,status:'ready',scheduledAt:'2027-01-03T18:30:00Z'};
+ const registrations=[{entry_id:a.id,user_id:uuid(9000)}];
+ const roster={team_id:a.team_id,user_id:uuid(9001),nickname:'Replacement'};
+ async function get({time=now,tournaments=[event],entries=[a,b],slots=[match],own=registrations,legacy=[],viewerOverride=null}={}){
+  const f=fixture(0,{events:tournaments,now:time,viewerOverride,rows:{
+   hub_entries:entries,hub_entry_players:own,hub_members:[roster],hub_matches:legacy,
+   hub_teams:[{id:a.team_id,game:'cs2',name:'QA A'},{id:b.team_id,game:'cs2',name:'QA B'}],
+   hub_engines:[{tournament_id:tid,revision:1,state:{matches:slots}}],
+  }});
+  const response=await f.get();
+  assert.equal(response.status,200);
+  assert.match(response.headers.get('cache-control'),/no-store/);
+  assert.equal(f.calls.filter(call=>call.table==='hub_entry_players').length,1);
+  assert.deepEqual(f.calls.find(call=>call.table==='hub_entry_players').eq,['user_id',uuid(9000)]);
+  return (await response.json()).siteMatchNotices;
+ }
+ const [notice]=await get();
+ assert.equal(notice.event,'reminder');
+ assert.equal(notice.opponent,'QA B');
+ assert.equal(notice.time,match.scheduledAt);
+ assert.doesNotMatch(JSON.stringify(notice),/Replacement|playerId/);
+ for(const invalid of [
+  {time:now-1},{time:Date.parse(match.scheduledAt)},{own:[]},{own:[{entry_id:a.id,user_id:uuid(9001)}],viewerOverride:uuid(9001)},
+  {own:[...registrations,{entry_id:b.id,user_id:uuid(9000)}]},
+  {entries:[a,{...b,tournament_id:uuid(2)}]},{entries:[a,{...b,status:'pending'}]},{entries:[a]},
+  {tournaments:[]},{tournaments:[{...event,status:'finished'}]},{tournaments:[{...event,game:'dota2',title:'1x1 solo mid',starts_at:'2026-10-25T14:00:00Z'}]},
+  {slots:[{...match,status:'finished'}]},{slots:[{...match,scheduledAt:null}]},{slots:[{...match,scheduledAt:'invalid'}]},
+  {slots:[match,match]},{slots:[],legacy:[{id:'legacy',status:'scheduled',starts_at:match.scheduledAt,entry_a:a.id,entry_b:b.id,tournament_id:tid}]},
+ ])assert.deepEqual(await get(invalid),[]);
 });

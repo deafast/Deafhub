@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import {declaredBodyTooLarge,readBoundedJson} from '@/lib/request-body';
 import type { State } from '@/lib/tournament/engine';
 import type { HubData } from '@/lib/hub-types';
+import { scheduledMatchReminders } from '@/lib/tournament/site-match-notices';
 const uuid=z.string().uuid();
 const game=z.enum(['dota2','cs2','fc']);
 const date=z.string().datetime({offset:true});
@@ -102,7 +103,11 @@ export async function GET(request:NextRequest) {
   }
  }
  const engineMatches=(engines.data||[]).flatMap(e=>(e.state as State).matches.filter(m=>m.a&&m.b&&['ready','finished'].includes(m.status)).map(m=>({id:`${e.tournament_id}/${m.id}`,tournament_id:e.tournament_id,entry_a:m.a!,entry_b:m.b!,starts_at:tournaments.data?.find(t=>t.id===e.tournament_id)?.starts_at,score_a:m.result?.kind==='played'?m.result.a:null,score_b:m.result?.kind==='played'?m.result.b:null,status:m.status==='ready'?'scheduled':'finished',engine_match:m.id,scheduled_at:m.scheduledAt??null,result_kind:m.result?.kind||null,penalties:m.result?.kind==='played'?m.result.penalties??null:null})));
- return NextResponse.json({engines:engines.data||[],engineIds:engines.data?.map(e=>e.tournament_id)||[],userId:user.id,teams:teamRows,members:members.data,tournaments:tournaments.data,entries:entries.data,matches:[...(matches.data||[]),...engineMatches],invites:invites.data,ownEntryIds:ownEntries.data?.map(e=>e.entry_id),organizer:Boolean(organizer.data?.siteOwner||organizer.data?.games?.length),siteOwner:organizer.data?.siteOwner===true,organizerGames:organizer.data?.games??[],steamId:steam.data?.steam_id||null,stats:stats.data||{matches:0,wins:0,draws:0}},{headers});
+ const ownEntryIds=(ownEntries.data??[]).map(entry=>entry.entry_id);
+ const siteMatchNotices=organizerView?[]:scheduledMatchReminders(
+  engineMatches,tournaments.data??[],entries.data??[],teamRows,ownEntryIds,user.id,Date.now(),
+ );
+ return NextResponse.json({siteMatchNotices,engines:engines.data||[],engineIds:engines.data?.map(e=>e.tournament_id)||[],userId:user.id,teams:teamRows,members:members.data,tournaments:tournaments.data,entries:entries.data,matches:[...(matches.data||[]),...engineMatches],invites:invites.data,ownEntryIds,organizer:Boolean(organizer.data?.siteOwner||organizer.data?.games?.length),siteOwner:organizer.data?.siteOwner===true,organizerGames:organizer.data?.games??[],steamId:steam.data?.steam_id||null,stats:stats.data||{matches:0,wins:0,draws:0}},{headers});
 }
 export async function POST(request:NextRequest) {
  if(request.headers.get('origin')!==request.nextUrl.origin) return NextResponse.json({error:'Forbidden'},{status:403,headers});
