@@ -18,6 +18,8 @@ export default function TournamentEngine({demo=false,id,game,owner,ru,approved,n
  const canManage=owner&&!signedOut;
  const latestRevision=useRef(initial?.revision||0),catalogRevision=useRef(initial?.revision||0),request=useRef<AbortController|null>(null);
  const active=useRef(false),saving=useRef(false),sessionGeneration=useRef(0);
+ const manualRefresh=useRef(false),[refreshing,setRefreshing]=useState(false);
+ const refreshFailed=error==='Tournament engine unavailable';
  useEffect(()=>{active.current=true;return()=>{active.current=false;request.current?.abort();};},[]);
  const clearSession=useCallback(()=>{sessionGeneration.current++;request.current?.abort();setSignedOut(true);setState(null);setNotice(null);previousState.current=null;setRevision(0);latestRevision.current=0;catalogRevision.current=0;},[]);
  const accept=useCallback((data:{state:State|null;revision:number})=>{
@@ -44,13 +46,30 @@ export default function TournamentEngine({demo=false,id,game,owner,ru,approved,n
   if(!response.ok)throw new Error('Tournament engine unavailable');
   const data=await response.json();if(active.current&&!controller.signal.aborted){accept(data);setSignedOut(false);setError('');if(data.revision>catalogRevision.current){await onSaved();if(active.current&&!controller.signal.aborted)catalogRevision.current=Math.max(catalogRevision.current,data.revision);}}
  },[id,accept,onSaved,clearSession]);
+ const refresh=useCallback(async()=>{
+  try{await load();}
+  catch(e){
+   if(!active.current||(e instanceof Error&&e.name==='AbortError'))return;
+   setError(e instanceof Error&&e.message==='Sign in required'?e.message:'Tournament engine unavailable');
+  }
+ },[load]);
+ async function refreshManually(){
+  if(manualRefresh.current)return;
+  manualRefresh.current=true;
+  setRefreshing(true);
+  try{await refresh();}
+  finally{
+   manualRefresh.current=false;
+   if(active.current)setRefreshing(false);
+  }
+ }
  useEffect(()=>{
   if(demo)return;const client=createClient();if(!client)return;
-  const updates=startTournamentUpdates(client,id,()=>load().catch(e=>{if(active.current&&e.name!=='AbortError')setError('Tournament engine unavailable');}),setUpdates);
+  const updates=startTournamentUpdates(client,id,async()=>{if(!manualRefresh.current)await refresh();},setUpdates);
   const visible=()=>{if(document.visibilityState==='visible')updates.refresh();};
   document.addEventListener('visibilitychange',visible);
   return()=>{updates.stop();request.current?.abort();document.removeEventListener('visibilitychange',visible);};
- },[id,demo,load]);
+ },[id,demo,refresh]);
  async function save(command:Command|{type:'launch';config:Config;entries:string[]}) {
   if(!active.current||saving.current)return;
   saving.current=true;const generation=sessionGeneration.current;
@@ -103,9 +122,10 @@ export default function TournamentEngine({demo=false,id,game,owner,ru,approved,n
  'Complete personal check-in before launch':'Сначала каждый допущенный игрок должен подтвердить готовность к турниру.',
  'Revoke awards before correcting results':'Сначала отзовите действующие награды с указанием причины.',
  'Revision conflict; reload tournament':'Данные изменились. Обновите турнир перед сохранением.',
- }[error]||error):error}</p>:null}
+ }[error]||error):refreshFailed?'Could not refresh the tournament. Try again.':error}</p>:null}
+ {!demo&&refreshFailed?<button disabled={busy||refreshing} type="button" className="mt-1 min-h-11 px-2 text-sm text-[#22D3EE] disabled:opacity-60" onClick={()=>void refreshManually()}>{refreshing?text('Обновляем…','Refreshing…'):text('Повторить','Retry')}</button>:null}
  {!demo?<p role="status" className="mt-3 text-sm text-white/60">{updates==='live'?text('Автообновление подключено','Live updates connected'):updates==='fallback'?text('Связь прервана: проверяем обновления каждые 30 секунд','Connection interrupted: checking updates every 30 seconds'):text('Подключаем автообновление…','Connecting live updates…')}</p>:null}
- {!demo?<button disabled={busy} type="button" className="mt-3 text-sm text-[#22D3EE]" onClick={()=>void load().catch(e=>{if(active.current)setError(e.message);})}>{text('Обновить этапы','Refresh stages')}</button>:null}
+ {!demo&&!refreshFailed?<button disabled={busy||refreshing} type="button" className="mt-3 text-sm text-[#22D3EE] disabled:opacity-60" onClick={()=>void refreshManually()}>{refreshing?text('Обновляем…','Refreshing…'):text('Обновить этапы','Refresh stages')}</button>:null}
  {!state?(canManage?<form onSubmit={launch} className="mt-4 grid gap-4 sm:grid-cols-2">
   <p className="text-sm text-white/60 sm:col-span-2">{text('Запуск закрывает регистрацию и фиксирует допущенные команды. Сначала рассмотрите все заявки. Группы распределяются по очереди из списка команд по названию. Очки и порядок тай-брейков должны соответствовать опубликованному регламенту: очки → победы → разница → забито; оставшееся равенство решает организатор.','Launching closes registration and locks approved entries. Review every entry first. Groups alternate through entries sorted by name. Publish matching rules: points → wins → difference → scored; the organizer resolves remaining ties.')}</p>
   <label>{text('Плей-офф','Playoffs')}<select name="format" className={field}><option value="single">Single Elimination</option><option value="double">Double Elimination</option></select></label>

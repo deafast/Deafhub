@@ -32,7 +32,7 @@ for(const ru of [true,false])test(`match list labels use scheduled time without 
  assert.equal(historyLabels.matchDateLabel({...match,scheduled_at:'invalid'},ru),ru?'Дата не указана':'Date unavailable');
 });
 const Renderer=require('react-test-renderer');global.IS_REACT_ACT_ENVIRONMENT=true;
-async function mountEngine(t,ru,onSaved){
+async function mountEngine(t,ru,onSaved,initial={revision:1,state:stored.state}){
  const original=global.fetch;let update,view;let response={revision:1,state:stored.state},expired=false;const posts=[];
  global.fetch=async(_url,init={})=>{if(init.method==='POST')posts.push(JSON.parse(init.body));return expired?Response.json({error:'Sign in required'},{status:401}):Response.json(response);};
  const component=load('components/hub/TournamentEngine.tsx',{
@@ -41,7 +41,7 @@ async function mountEngine(t,ru,onSaved){
   '@/lib/tournament/engine':engine,'@/lib/tournament/result-form':load('lib/tournament/result-form.ts'),
  }).default;
  t.after(async()=>{if(view)await Renderer.act(async()=>view.unmount());global.fetch=original;});
- await Renderer.act(async()=>{view=Renderer.create(React.createElement(component,{id:uuid(4),game:'cs2',owner:true,ru,approved:entries,name:id=>'PRIVATE ENTRY '+id,onSaved,initial:{revision:1,state:stored.state}}));});
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(component,{id:uuid(4),game:'cs2',owner:true,ru,approved:entries,name:id=>'PRIVATE ENTRY '+id,onSaved,initial}));});
  return {view,posts,setResponse:value=>{response=value;},expire:()=>{expired=true;},refresh:async()=>{await Renderer.act(async()=>update());}};
 }
 for(const ru of [true,false])test(`engine updates refresh the parent catalog once per new revision RU=${ru}`,async t=>{
@@ -58,6 +58,40 @@ for(const ru of [true,false])test(`engine sign-out refreshes the parent to remov
 test('engine parent refresh retries a failed callback without a newer server revision',async t=>{
  let refreshes=0;const f=await mountEngine(t,true,async()=>{refreshes++;if(refreshes===1)throw Error('Temporary parent load failure');});
  f.setResponse({revision:2,state:stored.state});await f.refresh();assert.equal(refreshes,1);await f.refresh();assert.equal(refreshes,2);await f.refresh();assert.equal(refreshes,2);
+});
+for(const ru of [true,false])test(`schedule refresh can retry 503 without losing the last schedule RU=${ru}`,async t=>{
+ const oldTime=payload.command.scheduledAt;
+ const newTime='2026-11-02T19:45:00.000Z';
+ const initial={revision:1,state:engine.transition(stored.state,payload.command)};
+ const next={revision:2,state:engine.transition(initial.state,{...payload.command,scheduledAt:newTime})};
+ const f=await mountEngine(t,ru,async()=>{},initial);
+ let requests=0,complete;
+ global.fetch=async()=>{
+  requests++;
+  if(requests<3)return new Response(null,{status:503});
+  return new Promise(resolve=>{complete=resolve;});
+ };
+ const retry=()=>f.view.root.findAllByType('button').find(b=>b.children.join('')===(ru?'Повторить':'Retry'));
+ const times=()=>f.view.root.findAllByType('time').map(time=>time.props.dateTime);
+ const alerts=()=>f.view.root.findAllByProps({role:'alert'});
+ await f.refresh();
+ assert.ok(times().includes(oldTime));
+ assert.equal(alerts().length,1);
+ await Renderer.act(async()=>retry().props.onClick());
+ assert.equal(requests,2);
+ assert.ok(retry()&&!retry().props.disabled);
+ assert.ok(times().includes(oldTime));
+ const click=retry().props.onClick;
+ await Renderer.act(async()=>{click();click();});
+ await f.refresh();
+ assert.equal(requests,3);
+ assert.ok(f.view.root.findByProps({disabled:true,children:ru?'Обновляем…':'Refreshing…'}));
+ assert.ok(times().includes(oldTime));
+ await Renderer.act(async()=>complete(Response.json(next)));
+ assert.equal(alerts().length,0);
+ assert.equal(retry(),undefined);
+ assert.ok(times().includes(newTime));
+ assert.ok(!times().includes(oldTime));
 });
 test('engine unchanged initial revision does not reload the full catalog',async t=>{let refreshes=0;const f=await mountEngine(t,false,async()=>{refreshes++;});await f.refresh();assert.equal(refreshes,0);});
 for(const ru of [true,false])for(const scenario of ['empty-score','invalid-penalties','zero-score','forfeit'])test(`organizer result form ${scenario} RU=${ru}`,async t=>{
