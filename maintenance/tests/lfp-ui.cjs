@@ -58,3 +58,91 @@ for(const ru of [true,false])test(`LFP POST401 stops a concurrent page-loading i
  assert.equal(view.root.findAllByType('form').length,0);
  assert.equal(view.root.findAll(n=>n.props.role==='status'&&n.children.join('')===(ru?'Загрузка…':'Loading…')).length,0);
 });
+
+test('accepted CS2 invitation cannot be sent again while the board is stale',async t=>{
+ const incoming={id:'inv',teamId:'team',teamName:'QA CS2 team',game:'cs2',createdAt:'now'};
+ const stale={...blank(),incoming:[incoming]};
+ let reads=0,posts=0,finishRetry;
+ const f=fixture(stale,(_url,options)=>{
+  if(options.method==='POST'){posts++;return Promise.resolve(Response.json({saved:true}));}
+  reads++;
+  if(reads===1)return Promise.resolve(Response.json(stale));
+  if(reads===2)return Promise.resolve(Response.json({error:'Unavailable'},{status:503}));
+  return new Promise(resolve=>{const previous=finishRetry;finishRetry=()=>{previous?.();resolve(Response.json(blank()));};});
+ });
+ let view;
+ await act(async()=>{view=create(React.createElement(f.Component,f.props));});
+ t.after(async()=>act(async()=>view.unmount()));
+ const button=label=>view.root.findAllByType('button').find(node=>node.children.join('')===label);
+ await act(async()=>view.root.findByType('textarea').props.onChange({target:{value:'QA draft note'}}));
+ const submit=button('Принять').props.onClick;
+ await act(async()=>submit());
+ assert.equal(f.joined,1);
+ assert.equal(button('Принять').props.disabled,true);
+ assert.equal(button('Опубликовать').props.disabled,true);
+
+ const retry=button('Повторить').props.onClick;
+ await act(async()=>{submit();retry();retry();});
+ assert.equal(posts,1);
+ assert.equal(reads,3);
+ assert.equal(button('Принять').props.disabled,true);
+ await act(async()=>finishRetry());
+ assert.equal(button('Принять'),undefined);
+ assert.equal(button('Опубликовать').props.disabled,false);
+ assert.equal(f.joined,1);
+ assert.equal(view.root.findByType('textarea').props.value,'QA draft note');
+ assert.match(JSON.stringify(view.toJSON()),/Приглашение принято/);
+});
+
+test('switching from CS2 acceptance keeps a failed Dota 2 board locked until its own retry',async t=>{
+ const incoming={id:'cs2-invite',teamId:'team',teamName:'QA CS2 team',game:'cs2',createdAt:'now'};
+ const calls=[];
+ let finishPost,dotaReady=false,view;
+ const f=fixture(blank(),(url,options)=>{
+  calls.push({url,method:options.method??'GET'});
+  if(options.method==='POST')return new Promise(resolve=>{finishPost=resolve;});
+  if(url.endsWith('game=cs2'))return Promise.resolve(Response.json({...blank(),incoming:[incoming]}));
+  return Promise.resolve(dotaReady?Response.json(blank()):Response.json({}, {status:503}));
+ });
+ const props={...f.props,ru:false};
+ await act(async()=>{view=create(React.createElement(f.Component,props));});
+ t.after(async()=>act(async()=>view.unmount()));
+ const button=label=>view.root.findAllByType('button').find(node=>node.children.join('')===label);
+ await act(async()=>button('Accept').props.onClick());
+ await act(async()=>view.update(React.createElement(f.Component,{...props,game:'dota2'})));
+ await act(async()=>finishPost(Response.json({saved:true})));
+ assert.match(JSON.stringify(view.toJSON()),/Invitation accepted/);
+ assert.equal(button('Accept'),undefined);
+ assert.ok(button('Retry'));
+ assert.equal(calls.filter(call=>call.url.endsWith('game=cs2')).length,1);
+ dotaReady=true;
+ await act(async()=>button('Retry').props.onClick());
+ assert.equal(calls.at(-1).url,'/api/lfp?game=dota2');
+ assert.equal(calls.filter(call=>call.method==='POST').length,1);
+ assert.equal(f.joined,1);
+ assert.equal(button('Publish').props.disabled,false);
+});
+
+test('uncertain LFP save requires a GET and clears private listings when retry returns 401',async t=>{
+ let posts=0,mode='initial',view;
+ const stale={...blank(),incoming:[{id:'inv',teamId:'team',teamName:'QA private invitation',game:'cs2',createdAt:'now'}]};
+ const f=fixture(stale,(_url,options)=>{
+  if(options.method==='POST'){posts++;return Promise.reject(new TypeError('Connection lost'));}
+  return Promise.resolve(mode==='expired'?new Response(null,{status:401}):Response.json(stale));
+ });
+ await act(async()=>{view=create(React.createElement(f.Component,{...f.props,ru:false}));});
+ t.after(async()=>act(async()=>view.unmount()));
+ const button=label=>view.root.findAllByType('button').find(node=>node.children.join('')===label);
+ const click=button('Accept').props.onClick;
+ await act(async()=>click());
+ assert.match(JSON.stringify(view.toJSON()),/Saving could not be confirmed/);
+ assert.doesNotMatch(JSON.stringify(view.toJSON()),/Invitation accepted/);
+ assert.equal(button('Accept').props.disabled,true);
+ mode='expired';
+ await act(async()=>{click();button('Retry').props.onClick();});
+ assert.equal(posts,1);
+ assert.equal(f.joined,0);
+ assert.equal(f.expired,1);
+ assert.doesNotMatch(JSON.stringify(view.toJSON()),/QA private invitation|Invitation accepted/);
+ assert.equal(button('Retry'),undefined);
+});
