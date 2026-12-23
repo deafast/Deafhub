@@ -2,7 +2,7 @@ const {readFileSync}=require('node:fs');const {resolve}=require('node:path');con
 function load(file,imports={}){const code=ts.transpileModule(readFileSync(resolve(__dirname,'../..',file),'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;const scope={exports:{},Error,FormData:class{constructor(values){this.values=values;}get(key){return this.values[key]??null;}},URL,Headers,Response,AbortController,document:{visibilityState:'visible',addEventListener(){},removeEventListener(){}},fetch:(...args)=>global.fetch(...args),structuredClone,crypto,setTimeout,clearTimeout,setInterval,clearInterval,require:name=>name==="@/lib/tournament/site-match-notices"?require("../test-support/site-match-notices.cjs"):name==='@/lib/request-body'?require('../test-support/request-body.cjs'):imports[name]||require(name)};vm.runInNewContext(code,scope);return scope.exports;}
 function fixture(){const handlers=[];let connection,removed=0;const channel={on(type,filter,callback){handlers.push({type,filter,callback});return channel;},subscribe(callback){connection=callback;return channel;}};return {handlers,connect:value=>connection(value),client:{channel:()=>channel,removeChannel:async()=>{removed++;}},removed:()=>removed};}
 test('realtime is scoped to tournament; bursts coalesce and cleanup rejects later events',async t=>{t.mock.timers.enable({apis:['setTimeout','setInterval']});const f=fixture();let refresh=0;const status=[];const {startTournamentUpdates}=load('lib/tournament/updates.ts');const watcher=startTournamentUpdates(f.client,'own-event',async()=>{refresh++;},s=>status.push(s),()=>true);assert.ok(f.handlers.every(h=>h.filter.filter==='tournament_id=eq.own-event'&&h.filter.table==='hub_engines'));f.connect('SUBSCRIBED');f.handlers.forEach(h=>h.callback());t.mock.timers.tick(200);assert.equal(refresh,1);assert.equal(status.at(-1),'live');watcher.stop();f.handlers[0].callback();f.connect('CHANNEL_ERROR');t.mock.timers.tick(60000);assert.equal(refresh,1);assert.equal(f.removed(),1);});
-test('realtime fallback checks every 30 seconds, pauses hidden pages and stops polling on reconnect',async t=>{t.mock.timers.enable({apis:['setTimeout','setInterval']});const f=fixture();let refresh=0,visible=false;const {startTournamentUpdates}=load('lib/tournament/updates.ts');const watcher=startTournamentUpdates(f.client,'own-event',async()=>{refresh++;},()=>{},()=>visible);f.connect('TIMED_OUT');t.mock.timers.tick(30200);assert.equal(refresh,0);visible=true;t.mock.timers.tick(30000);t.mock.timers.tick(200);assert.equal(refresh,1);f.connect('SUBSCRIBED');t.mock.timers.tick(200);assert.equal(refresh,2);t.mock.timers.tick(60000);assert.equal(refresh,2);watcher.stop();});
+test('realtime fallback checks every 30 seconds, pauses hidden pages and stops polling on reconnect',async t=>{t.mock.timers.enable({apis:['setTimeout','setInterval']});const f=fixture();let refresh=0,visible=false;const {startTournamentUpdates}=load('lib/tournament/updates.ts');const watcher=startTournamentUpdates(f.client,'own-event',async()=>{refresh++;},()=>{},()=>visible);f.connect('TIMED_OUT');t.mock.timers.tick(30200);assert.equal(refresh,0);visible=true;t.mock.timers.tick(30000);t.mock.timers.tick(200);assert.equal(refresh,1);await new Promise(setImmediate);f.connect('SUBSCRIBED');t.mock.timers.tick(200);assert.equal(refresh,2);t.mock.timers.tick(60000);assert.equal(refresh,2);watcher.stop();});
 const engine=load('lib/tournament/engine.ts'),draw=load('lib/tournament/fc-groups.ts');const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');const entries=[uuid(1),uuid(2)];let owner=true,user={id:uuid(3)},stored={revision:1,state:engine.createTournament('cs2',entries,{format:'single',grandFinal:'single',bestOf:1,groups:[],qualify:2,points:{win:3,draw:1,loss:0}})},saved=[];
 const client={auth:{getUser:async()=>({data:{user},error:null})},from:table=>({select(){return this},eq(){return this},maybeSingle:async()=>({error:null,data:table==='hub_tournaments'?{organizer_id:uuid(3),game:'cs2'}:table==='hub_organizers'?(owner?{user_id:uuid(3)}:null):table==='hub_engines'?stored:null})})};
 const route=load('app/api/tournament-engine/route.ts',{'next/server':{NextResponse:{json:(v,init)=>Response.json(v,init)}},'@/lib/supabase/server':{createClient:async()=>client},'@/lib/supabase/admin':{createAdminClient:()=>({rpc:async(name,args)=>{saved.push(args);return {data:{revision:2,state:args.next_state},error:null}}})},'@/lib/tournament/engine':engine,'@/lib/tournament/fc-groups':draw});
@@ -148,4 +148,28 @@ for(const ru of [true,false])test('confirmed result publication has a visible no
  const state=engine.transition(stored.state,{type:'result',match:'U1.0',result:{kind:'played',a:1,b:0},invalidate:false,reason:'Confirmed result'});
  f.setResponse({revision:2,state});await f.refresh();
  assert.match(JSON.stringify(f.view.toJSON()),ru?/результаты матчей: 1/:/match results: 1/);
+});
+
+test('schedule signals never overlap an in-flight read and queue one latest refresh',async t=>{
+ t.mock.timers.enable({apis:['setTimeout','setInterval']});
+ const f=fixture();
+ let reads=0,release;
+ const {startTournamentUpdates}=load('lib/tournament/updates.ts');
+ const watcher=startTournamentUpdates(f.client,'own-event',()=>{reads++;return new Promise(resolve=>{release=resolve;});},()=>{},()=>true);
+ f.connect('SUBSCRIBED');
+ t.mock.timers.tick(200);
+ assert.equal(reads,1);
+ for(let i=0;i<4;i++){f.handlers[0].callback();t.mock.timers.tick(600);}
+ assert.equal(reads,1);
+ release();
+ await new Promise(setImmediate);
+ t.mock.timers.tick(200);
+ assert.equal(reads,2);
+ f.handlers[1].callback();
+ watcher.stop();
+ release();
+ await new Promise(setImmediate);
+ t.mock.timers.tick(1000);
+ assert.equal(reads,2);
+ assert.equal(f.removed(),1);
 });
