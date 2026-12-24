@@ -97,9 +97,9 @@
 }
 .disciplines>.panorama[data-game=dota2] {
  --accent:#dc644a;
- --art:linear-gradient(90deg,#391520 0%,#401624ed 34%,#741a3942 57%,#8c214d9e 100%),url('/branding/owner-game-tiles/dota2-shadow-fiend.webp');
- --crop:center,right 16%;
- --size:100% 100%,120% auto;
+ --art:linear-gradient(90deg,#090304 0%,#200000 45%,#43100af5 calc(100% - 112px),#85220e00 calc(100% - 92px)),url('/branding/owner-game-tiles/dota2-infernal-reference.webp');
+ --crop:center,right 58%;
+ --size:100% 100%,112px auto;
  --logo-left:21px;
 }
 .disciplines>.panorama[data-game=cs2] {
