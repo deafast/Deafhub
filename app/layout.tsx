@@ -69,7 +69,7 @@ export const metadata: Metadata = {
 import Providers from "@/components/shared/Providers";
 import Header from "@/components/shell/Header";
 import BottomNav from "@/components/shell/BottomNav";
-import SmoothScroll from "@/components/shared/SmoothScroll";
+import LocalizedText from "@/components/shared/LocalizedText";
 
 export default function RootLayout({
   children,
@@ -82,8 +82,14 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground min-h-screen flex flex-col`}
       >
         <Providers>
+          <a
+            href="#main-content"
+            className="fixed top-3 left-3 z-[60] -translate-y-[200%] rounded-lg border border-[#22D3EE] bg-background px-4 py-3 text-foreground focus:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#22D3EE]"
+          >
+            <LocalizedText ru="Перейти к содержимому" en="Skip to main content" />
+          </a>
           <Header />
-          <main className="flex-1 pb-20 md:pb-0">{children}</main>
+          <main id="main-content" tabIndex={-1} className="flex-1 scroll-mt-16 pb-20 md:pb-0">{children}</main>
           <BottomNav />
         </Providers>
       </body>
