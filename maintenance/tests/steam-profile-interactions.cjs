@@ -22,6 +22,14 @@ function component(send){
 }
 const text=view=>JSON.stringify(view.toJSON());
 for(const ru of [true,false]){
+ test(`Steam badge accepts a verified local link without Valve profile data RU=${ru}`,async()=>{
+  const Component=component(async()=>Response.json(linked));
+  let view;
+  await act(async()=>{view=create(React.createElement(Component,{steamId:id,ru}));});
+  assert.match(view.root.findByType('a').props['aria-label'],ru?/привязан/:/connected/);
+  assert.equal(view.root.findByType('img').props.src,'/auth/steam-mark.svg');
+  await act(async()=>view.unmount());
+ });
  for(const status of ['available','private','unconfigured','unavailable'])test(`public Steam profile renders the ${status} response RU=${ru}`,async()=>{
   let calls=0;const Component=component(async(url,init)=>{calls++;assert.equal(url,'/api/steam-profile');assert.equal(init.cache,'no-store');assert.ok(init.signal);return Response.json(status==='available'?available:{...linked,status});});
   let view;await act(async()=>{view=create(React.createElement(Component,{steamId:id,ru}));});

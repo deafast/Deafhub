@@ -85,14 +85,14 @@ test('engine tournament start is not represented as match completion; invalid da
 });
 let user=null,link=null,dbError=null,calls=0;
 const route=load('app/api/steam-profile/route.ts',{'next/server':{NextResponse:{json:(body,init)=>Response.json(body,init)}},'@/lib/supabase/server':{createClient:async()=>({auth:{getUser:async()=>({data:{user},error:null})},from:table=>{assert.equal(table,'steam_accounts');return {select:()=>({eq:(field,value)=>{assert.equal(field,'user_id');assert.equal(value,user.id);return {maybeSingle:async()=>({data:link,error:dbError})}}})}}})},'@/lib/steam/profile':sharedProfile,'@/lib/steam/profile.server':{getSteamPublicProfile:async steamId=>{calls++;assert.equal(steamId,id);return {status:'unconfigured'}}}});
-test('profile API requires auth, queries own link and never accepts arbitrary SteamID',async()=>{
+test('profile badge API requires auth and returns the saved link without contacting Steam',async()=>{
  let result=await route.GET(new Request('https://preview.example/api/steam-profile?steamId=foreign'));assert.equal(result.status,401);assert.equal(calls,0);
  user={id:'current-user'};result=await route.GET();assert.equal((await result.json()).linked,false);assert.equal(calls,0);
- link={steam_id:id,linked_at:'2026-10-19T10:00:00Z'};result=await route.GET();const body=await result.json();assert.equal(body.steamId,id);assert.equal(body.status,'unconfigured');assert.equal(result.headers.get('cache-control'),'private, no-store');assert.equal(calls,1);
- dbError={code:'unavailable'};assert.equal((await route.GET()).status,503);assert.equal(calls,1);
+ link={steam_id:id,linked_at:'2026-10-19T10:00:00Z'};result=await route.GET();const body=await result.json();assert.equal(body.steamId,id);assert.equal(body.linked,true);assert.equal(body.status,undefined);assert.equal(body.profile,undefined);assert.equal(result.headers.get('cache-control'),'private, no-store');assert.equal(calls,0);
+ dbError={code:'unavailable'};assert.equal((await route.GET()).status,503);assert.equal(calls,0);
 });
 const React=require('react');const {renderToStaticMarkup}=require('react-dom/server');
-const SteamProfile=load('components/auth/SteamProfile.tsx',{'@/lib/steam/profile':profile}).default;
+const SteamProfile=load('components/auth/SteamProfile.tsx',{'@/lib/steam/profile':sharedProfile,'@/lib/provider-window':{openProviderWindow(){}}}).default;
 for(const ru of [true,false])test(`Steam profile initial screen RU=${ru}`,()=>{
  const html=renderToStaticMarkup(React.createElement(SteamProfile,{steamId:id,ru}));assert.match(html,/steam-mark\.svg/);assert.match(html,ru?/привязан/:/connected/);assert.doesNotMatch(html,/SteamID подтверждён|SteamID verified/);assert.match(html,/role="status"/);assert.match(html,/noopener noreferrer/);assert.ok(!html.includes('MMR'));
 });

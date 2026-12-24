@@ -3,7 +3,8 @@ import {useEffect,useState} from 'react';
 import Image from 'next/image';
 import {openProviderWindow} from '@/lib/provider-window';
 import {steamProfileUrl,type SteamProfileResult} from '@/lib/steam/profile';
-type Data=SteamProfileResult&{linked:boolean;steamId?:string;linkedAt?:string;url?:string};
+// An open tab may still receive the older response shape during a deploy.
+type Data={linked:boolean;steamId?:string}&(SteamProfileResult|{status?:undefined});
 export default function SteamProfile({steamId,ru}:{steamId:string;ru:boolean}){
  const [data,setData]=useState<Data|null>(null);const [failed,setFailed]=useState(false);const [signedOut,setSignedOut]=useState(false);
  useEffect(()=>{const controller=new AbortController();
