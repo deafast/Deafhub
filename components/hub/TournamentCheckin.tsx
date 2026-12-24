@@ -118,6 +118,7 @@ export default function TournamentCheckin({id,owner,ru,game,locked,userId,player
  function configure(e:FormEvent<HTMLFormElement>){e.preventDefault();if(working.current||pending.current)return;const f=new FormData(e.currentTarget);const enabled=f.get('enabled')==='on';try{void save({action:'configure',tournament_id:id,enabled,opens_at:enabled?new Date(String(f.get('opens_at'))+'Z').toISOString():null,closes_at:enabled?new Date(String(f.get('closes_at'))+'Z').toISOString():null,reason:f.get('reason')});}catch{setNotice(false);setError('Invalid check-in window');}}
  const w=data?.window;
  const current=(c:Checkin)=>c.ready&&c.window_version===w?.version&&c.policy_version===policyVersion&&c.rules_version===data?.rulesVersion;
+ const preparation=data&&owner&&game?entries.filter(e=>e.status!=='rejected'):null;
  const dates=(v:string|null)=>v?new Intl.DateTimeFormat(ru?'ru-RU':'en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'}).format(new Date(v))+' UTC':'—';
  return <section className="space-y-4 rounded-2xl border border-white/10 p-4"><h4 className="font-bold">{text('Готовность к турниру · Check-in','Tournament check-in')}</h4>
  <p className="text-sm text-white/70">{text('Каждый допущенный игрок подтверждает готовность лично. Это отдельное действие после принятия правил.','Every approved player checks in personally, separately from accepting the rules.')}</p>
@@ -125,6 +126,29 @@ export default function TournamentCheckin({id,owner,ru,game,locked,userId,player
  {error?<p role="alert" className="text-red-300">{readable(error)}</p>:null}{notice?<p role="status">{text('Готовность обновлена.','Check-in updated.')}</p>:null}
  {!data&&!error?<p role="status">{text('Загрузка…','Loading…')}</p>:null}
  {data?<p>{w?.enabled?`${dates(w.opens_at)} — ${dates(w.closes_at)}`:text('Обязательный check-in не включён.','Required check-in is not enabled.')}</p>:null}
+ {preparation&&preparation.length>0&&<div className="overflow-x-auto">
+  <table className="w-full text-left text-sm">
+   <caption className="pb-2 text-left font-semibold">{text('Готовность заявок перед стартом','Entry readiness before launch')}</caption>
+   <thead><tr className="border-b border-white/15">
+    <th scope="col" className="p-2">{text('Заявка','Entry')}</th>
+    <th scope="col" className="p-2">{text('Допуск','Admission')}</th>
+    <th scope="col" className="p-2">Check-in</th>
+   </tr></thead>
+   <tbody>{preparation.map(entry=>{
+    const roster=players.filter(p=>p.entry_id===entry.id);
+    const ready=new Set(data!.checkins.filter(c=>c.entry_id===entry.id&&current(c)&&roster.some(p=>p.user_id===c.user_id)).map(c=>c.user_id)).size;
+    const approved=entry.status==='approved';
+    const complete=roster.length>0&&ready===roster.length;
+    return <tr key={entry.id} className="border-b border-white/10">
+     <th scope="row" className="break-words p-2 font-medium">{name(entry.id)}</th>
+     <td className={approved?'p-2 text-emerald-300':'p-2 text-amber-300'}>{approved?text('Допущена','Approved'):text('Ждёт решения','Pending review')}</td>
+     <td className={!approved||!w?.enabled?'p-2 text-slate-400':complete?'p-2 text-emerald-300':'p-2 text-amber-300'}>
+      {!approved?text('После допуска','After admission'):!w?.enabled?text('Не требуется','Not required'):roster.length===0?text('Нет данных о составе','Roster unavailable'):`${ready}/${roster.length} · ${complete?text('Готовы','Ready'):text('Ожидается','Pending')}`}
+     </td>
+    </tr>;
+   })}</tbody>
+  </table>
+ </div>}
  {pendingSync&&<p role="status">{pendingSync==='saved'
   ?text('Сохранено, но данные check-in ещё не обновились. Повторите обновление.','Saved, but check-in data could not be refreshed yet. Retry the refresh.')
   :text('Не удалось подтвердить сохранение. Обновите данные check-in и проверьте результат перед повтором.','Saving could not be confirmed. Refresh check-in and check the result before trying again.')}</p>}
