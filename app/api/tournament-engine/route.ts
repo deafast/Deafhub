@@ -6,6 +6,7 @@ import {declaredBodyTooLarge,readBoundedJson} from '@/lib/request-body';
 import { createTournament, transition, type State } from '@/lib/tournament/engine';
 import {drawFcGroups} from '@/lib/tournament/fc-groups';
 import type {FcLevel} from '@/lib/tournament/fc-levels';
+import { allowsOrganizerGame, readOrganizerAccess } from '@/lib/organizer-access';
 const uuid=z.string().uuid();
 const config=z.object({
  format:z.enum(['single','double']),grandFinal:z.enum(['reset','single']),bestOf:z.union([z.literal(1),z.literal(3),z.literal(5)]),
@@ -42,14 +43,17 @@ export async function POST(req:NextRequest) {
  const body=await readBoundedJson(req,100000);if(body.tooLarge)return reply({error:'Request too large'},413);
  const parsed=payload.safeParse(body.value);if(!parsed.success)return reply({error:'Check all fields'},400);
  const p=parsed.data;
- const [t,role,stored,prior]=await Promise.all([
+ const [t,access]=await Promise.all([
   client.from('hub_tournaments').select('game,organizer_id').eq('id',p.tournament_id).maybeSingle(),
-  client.from('hub_organizers').select('user_id').eq('user_id',user.id).maybeSingle(),
+  readOrganizerAccess(client),
+ ]);
+ if(t.error||!access)return reply({error:'Tournament engine unavailable'},503);
+ if(t.data?.organizer_id!==user.id||!allowsOrganizerGame(access,t.data.game))return reply({error:'Organizer required'},403);
+ const [stored,prior]=await Promise.all([
   client.from('hub_engines').select('revision,state').eq('tournament_id',p.tournament_id).maybeSingle(),
   client.from('hub_engine_audit').select('command,actor_id').eq('tournament_id',p.tournament_id).eq('request_id',p.request_id).maybeSingle(),
  ]);
- if([t,role,stored,prior].some(r=>r.error))return reply({error:'Tournament engine unavailable'},503);
- if(t.data?.organizer_id!==user.id||!role.data)return reply({error:'Organizer required'},403);
+ if(stored.error||prior.error)return reply({error:'Tournament engine unavailable'},503);
  const capacity=t.data.game==='fc'?100:64;
  if(p.command.type==='launch'&&(p.command.entries.length>capacity||p.command.config.groups.some(group=>group.entries.length>capacity)))return reply({error:`Choose 2–${capacity} unique approved entries`},400);
  if(p.command.type==='qualify'&&Object.values(p.command.ties).some(entries=>entries.length>capacity))return reply({error:'Invalid group order'},400);

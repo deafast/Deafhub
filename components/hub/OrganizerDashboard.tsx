@@ -1,10 +1,11 @@
 'use client';
 
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, ChevronRight, ClipboardList, FileText, GitFork, LayoutGrid, Plus, Scale, Trophy } from 'lucide-react';
+import { ArrowLeft, ChevronRight, ClipboardList, FileText, GitFork, LayoutGrid, Plus, Scale, ShieldCheck, Trophy } from 'lucide-react';
 import { GAME_OPTIONS, type GameFilter } from '@/lib/tournament-filters';
 import type { HubTournament } from '@/lib/hub-types';
 import styles from './OrganizerDashboard.module.css';
+import OrganizerRights from './OrganizerRights';
 
 const brands = {
  dota2: { image: '/branding/game-logos/dota2-steam-icon.jpg', mode: ['Турниры', 'Tournaments'] },
@@ -15,6 +16,9 @@ const brands = {
 type Props = {
  ru: boolean;
  nickname: string;
+ owner: boolean;
+ games: string[];
+ canManage: (tournament: HubTournament) => boolean;
  game: GameFilter;
  setGame: (game: GameFilter) => void;
  query: string;
@@ -28,8 +32,11 @@ type Props = {
  renderTournament: (tournament: HubTournament) => ReactNode;
 };
 
-export default function OrganizerDashboard({ru,nickname,game,setGame,query,setQuery,tournaments,date,status,onBack,createForm,drafts,renderTournament}:Props) {
- const [view,setView] = useState<'overview'|'tournaments'|'drafts'>('overview');
+export default function OrganizerDashboard({ru,nickname,owner,games,canManage,game,setGame,query,setQuery,tournaments,date,status,onBack,createForm,drafts,renderTournament}:Props) {
+ const [view,setView] = useState<'overview'|'tournaments'|'drafts'|'rights'>('overview');
+ const availableGames=GAME_OPTIONS.filter(option=>games.includes(option.id));
+ const hasDrafts=games.includes('cs2')||games.includes('fc');
+ const showRights=owner&&view==='rights';
  const [statusFilter,setStatusFilter] = useState('');
  const [selectedId,setSelectedId] = useState('');
  const creation = useRef<HTMLDetailsElement>(null);
@@ -68,32 +75,33 @@ export default function OrganizerDashboard({ru,nickname,game,setGame,query,setQu
  ] as const;
  return <section className={styles.shell} aria-labelledby={id}>
   <aside className={styles.sidebar}>
-   <div className={styles.identity}><span aria-hidden="true">{Array.from(nickname||'O')[0]}</span><div><strong>{nickname||text('Организатор','Organizer')}</strong><small>{text('Организатор','Organizer')}</small></div></div>
+   <div className={styles.identity}><span aria-hidden="true">{Array.from(nickname||'O')[0]}</span><div><strong>{nickname||text('Организатор','Organizer')}</strong><small>{owner?text('Владелец','Site owner'):text('Организатор','Organizer')}</small></div></div>
    <nav aria-label={text('Разделы кабинета','Organizer sections')}>
-    {nav.map(({key,label,Icon})=><button type="button" key={key} aria-current={view===key?'page':undefined} onClick={()=>setView(key)}><Icon aria-hidden="true"/>{label}</button>)}
+    {nav.filter(item=>item.key!=='drafts'||hasDrafts).map(({key,label,Icon})=><button type="button" key={key} aria-current={view===key?'page':undefined} onClick={()=>setView(key)}><Icon aria-hidden="true"/>{label}</button>)}
+    {owner&&<button type="button" aria-current={showRights?'page':undefined} onClick={()=>setView('rights')}><ShieldCheck aria-hidden="true"/>{text('Организаторы и права','Organizers and permissions')}</button>}
     <p>{text('После выбора турнира','After selecting a tournament')}</p>
-    {tools.map(({key,label,Icon})=><button type="button" key={key} disabled={!selected||view==='drafts'} onClick={()=>goToTool(key)}><Icon aria-hidden="true"/>{label}</button>)}
+    {tools.map(({key,label,Icon})=><button type="button" key={key} disabled={!selected||!canManage(selected)||view==='drafts'||showRights} onClick={()=>goToTool(key)}><Icon aria-hidden="true"/>{label}</button>)}
    </nav>
    <button type="button" className={styles.back} onClick={onBack}><ArrowLeft aria-hidden="true"/>{text('Профиль игрока','Player profile')}</button>
   </aside>
   <div className={styles.content}>
    <div className={styles.heading}>
     <div><h1 id={id}>{text('Кабинет организатора','Organizer workspace')}</h1><p>{text('Управляйте своими турнирами и черновиками.','Manage your tournaments and drafts.')}</p></div>
-    <button type="button" className={styles.primary} onClick={openCreation}><Plus aria-hidden="true"/>{text('Создать турнир','Create tournament')}</button>
+    {!showRights&&<button type="button" className={styles.primary} onClick={openCreation}><Plus aria-hidden="true"/>{text('Создать турнир','Create tournament')}</button>}
    </div>
    {view==='overview'&&<div className={styles.disciplines}>
-    {GAME_OPTIONS.map(({id:gameId,name})=><button type="button" key={gameId} aria-pressed={game===gameId} data-game={gameId} onClick={()=>{setGame(gameId);setView('tournaments');}}>
+    {availableGames.map(({id:gameId,name})=><button type="button" key={gameId} aria-pressed={game===gameId} data-game={gameId} onClick={()=>{setGame(gameId);setView('tournaments');}}>
      <span className={styles.brand}><img src={brands[gameId].image} alt="" width="34" height="34"/></span>
      <span><strong>{name}</strong><small>{brands[gameId].mode[ru?0:1]}</small></span><ChevronRight aria-hidden="true"/>
     </button>)}
    </div>}
-   <details ref={creation} className={styles.card}>
+   {!showRights&&<details ref={creation} className={styles.card}>
     <summary>{text('Новый турнир','New tournament')}</summary>{createForm}
-   </details>
-   {view==='drafts'?<section className={styles.card}><h2>{text('Черновики','Drafts')}</h2>{drafts}</section>:<>
+   </details>}
+   {showRights?<section className={styles.card}><h2>{text('Организаторы и права','Organizers and permissions')}</h2><OrganizerRights ru={ru}/></section>:view==='drafts'&&hasDrafts?<section className={styles.card}><h2>{text('Черновики','Drafts')}</h2>{drafts}</section>:<>
     <div className={styles.work}>
      <section className={styles.card}>
-      <div className={styles.tableHead}><h2>{text('Мои турниры','My tournaments')}</h2>
+      <div className={styles.tableHead}><h2>{owner?text('Все турниры','All tournaments'):text('Мои турниры','My tournaments')}</h2>
        <select aria-label={text('Статус турнира','Tournament status')} value={statusFilter} onChange={event=>setStatusFilter(event.target.value)}>
         <option value="">{text('Все статусы','All statuses')}</option>
         {['open','closed','finished'].map(value=><option key={value} value={value}>{status(value)}</option>)}
@@ -102,7 +110,7 @@ export default function OrganizerDashboard({ru,nickname,game,setGame,query,setQu
       <div className={styles.filters}>
        <div role="group" aria-label={text('Фильтр по игре','Filter by game')}>
         <button type="button" aria-pressed={game==='all'} onClick={()=>setGame('all')}>{text('Все игры','All games')}</button>
-        {GAME_OPTIONS.map(option=><button type="button" key={option.id} aria-pressed={game===option.id} onClick={()=>setGame(option.id)}>{option.name}</button>)}
+        {availableGames.map(option=><button type="button" key={option.id} aria-pressed={game===option.id} onClick={()=>setGame(option.id)}>{option.name}</button>)}
        </div>
        <input type="search" aria-label={text('Поиск по названию','Search by title')} placeholder={text('Поиск по названию','Search by title')} value={query} onChange={event=>setQuery(event.target.value)}/>
       </div>
@@ -120,12 +128,13 @@ export default function OrganizerDashboard({ru,nickname,game,setGame,query,setQu
      <aside className={styles.card}>
       <h2>{text('Ближайшие действия','Next actions')}</h2>
       <button type="button" className={styles.next} onClick={openCreation}><Plus aria-hidden="true"/>{text('Создать турнир','Create tournament')}</button>
-      <button type="button" className={styles.next} onClick={()=>setView('drafts')}><FileText aria-hidden="true"/>{text('Открыть черновики','Open drafts')}</button>
+      {hasDrafts&&<button type="button" className={styles.next} onClick={()=>setView('drafts')}><FileText aria-hidden="true"/>{text('Открыть черновики','Open drafts')}</button>}
      </aside>
     </div>
     <section className={styles.card}>
      <div className={styles.tableHead}><h2>{text('Инструменты турнира','Tournament tools')}</h2><p>{selected?.title??text('Турнир не выбран','No tournament selected')}</p></div>
-     <div className={styles.tools}>{tools.map(({key,label,Icon})=><button type="button" key={key} disabled={!selected} onClick={()=>goToTool(key)}><Icon aria-hidden="true"/><strong>{label}</strong>{!selected&&<small>{text('После выбора турнира','After selecting a tournament')}</small>}</button>)}</div>
+     <div className={styles.tools}>{tools.map(({key,label,Icon})=><button type="button" key={key} disabled={!selected||!canManage(selected)} onClick={()=>goToTool(key)}><Icon aria-hidden="true"/><strong>{label}</strong>{!selected&&<small>{text('После выбора турнира','After selecting a tournament')}</small>}</button>)}</div>
+     {selected&&!canManage(selected)&&<p>{text('Турнир другого организатора доступен для просмотра.','Another organizer’s tournament is available to view.')}</p>}
     </section>
     {selected&&<div ref={detail} className={styles.detail}>{renderTournament(selected)}</div>}
    </>}
