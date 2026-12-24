@@ -15,15 +15,19 @@ export default function MatchHistory(){
  const controller=useRef<AbortController|null>(null);
  const retryCursor=useRef<string|null>(null);
  useEffect(()=>{const request=new AbortController();controller.current=request;
-  void fetchPage(null,request.signal).then(value=>{if(!request.signal.aborted){setPage(value);setError('');setLoading(false);}}).catch(e=>{if(!request.signal.aborted){setError(e.message);setLoading(false);}});
+  void fetchPage(null,request.signal)
+   .then(value=>{if(!request.signal.aborted){setPage(value);setError('');}})
+   .catch(e=>{if(!request.signal.aborted)setError(e.message);})
+   .finally(()=>{if(!request.signal.aborted){controller.current=null;setLoading(false);}});
   return()=>controller.current?.abort();
  },[]);
  async function load(cursor:string|null){
+  if(controller.current&&!controller.current.signal.aborted)return;
   retryCursor.current=cursor;
-  controller.current?.abort();const request=new AbortController();controller.current=request;setLoading(true);setError('');
+  const request=new AbortController();controller.current=request;setLoading(true);setError('');
   try{const value=await fetchPage(cursor,request.signal);if(!request.signal.aborted)setPage(current=>{const seen=new Set(current.items.map(m=>m.match_id));return {items:cursor?[...current.items,...value.items.filter(m=>!seen.has(m.match_id))]:value.items,nextCursor:value.nextCursor};});}
   catch(e){if(!request.signal.aborted){const message=e instanceof Error?e.message:'unavailable';setError(message);if(message==='auth'){setPage({items:[],nextCursor:null});retryCursor.current=null;}}}
-  finally{if(!request.signal.aborted)setLoading(false);}
+  finally{if(!request.signal.aborted){controller.current=null;setLoading(false);}}
  }
  return <section className="space-y-5"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-bold">{text('История матчей DEAF|HUB','DEAF|HUB match history')}</h2><button type="button" disabled={loading} onClick={()=>void load(null)} className="min-h-11 rounded-xl border border-white/15 px-4 py-3 text-sm disabled:opacity-40">{text('Обновить','Refresh')}</button></div>
  <p className="text-sm leading-6 text-white/60">{text('Только подтверждённые матчи с вашим составом на момент регистрации. Время подтверждения результата не является точным временем окончания игры. Для старых матчей неизвестная дата не выдумывается.','Only confirmed matches with your registered roster. Result confirmation time is not the exact game end time. Unknown dates for older matches are not invented.')}</p>

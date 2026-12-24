@@ -19,6 +19,32 @@ function component(fetch,ru=true){
 const match=id=>({match_id:id,tournament_id:'t',tournament_title:'Test fixture only',game:'cs2',player_a:'A',player_b:'B'});
 const ok=(items,nextCursor=null)=>({ok:true,json:async()=>({items,nextCursor})});
 function button(tree,label){return tree.root.findAllByType('button').find(node=>node.props.children===label);}
+test('rapid history actions keep one page request and preserve its cursor',async()=>{
+ const requests=[];
+ let finishPage;
+ const Component=component(async (url,{signal})=>{
+  requests.push({url,signal});
+  if(requests.length===1)return ok([match('m1')],'next');
+  return new Promise(resolve=>{finishPage=resolve;});
+ });
+ let tree;
+ try{
+  await act(async()=>{tree=create(React.createElement(Component));});
+  await act(async()=>{
+   const more=button(tree,'Загрузить ещё').props.onClick;
+   more();
+   more();
+   button(tree,'Обновить').props.onClick();
+  });
+  assert.deepEqual(requests.map(request=>request.url),['/api/match-history','/api/match-history?cursor=next']);
+  assert.equal(requests[1].signal.aborted,false);
+  await act(async()=>finishPage(ok([match('m2')])));
+  assert.equal(tree.root.findAllByType('article').length,2);
+  assert.equal(button(tree,'Обновить').props.disabled,false);
+ } finally {
+  await act(async()=>tree?.unmount());
+ }
+});
 for(const ru of [true,false])test(`history clears cached matches and pagination after session expires RU=${ru}`,async()=>{
  let call=0;const Component=component(async()=>++call===1?ok([match('m1')],'next'):{ok:false,status:401},ru);let tree;
  await act(async()=>{tree=create(React.createElement(Component));});
