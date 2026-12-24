@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),React
 global.IS_REACT_ACT_ENVIRONMENT=true;
 const css={default:new Proxy({},{get:(_,key)=>key})};
 const link={default:({children,...props})=>React.createElement('a',props,children)};
-function load(file,imports={}){const scope={exports:{},AbortController,fetch:async()=>new Response(null,{status:503}),require:name=>imports[name]||(name.endsWith('.css')?css:require(name))};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,scope);return scope.exports;}
+function load(file,imports={},fetch=async()=>new Response(null,{status:503})){const scope={exports:{},AbortController,fetch,require:name=>imports[name]||(name.endsWith('.css')?css:require(name))};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,scope);return scope.exports;}
 const Overview=load('components/hub/TournamentOverview.tsx',{'next/link':link}).default;
 const filters=load('lib/tournament-filters.ts');
 for(const ru of [true,false]){
@@ -36,23 +36,33 @@ for(const ru of [true,false]){
    assert.equal(view.root.findAllByType('history-test').length,0);
   }finally{await act(async()=>view.unmount());}
  });
- test(`profile shows only an available dated OpenDota medal RU=${ru}`,async()=>{
-  const none={default:()=>null};const C=load('components/auth/PlayerDashboard.tsx',{'@/lib/provider-window':{openProviderWindow:()=>{}},'next/link':link,'next/image':{default:p=>React.createElement('img',p)},'@/components/r3f/AvatarView':none,'@/components/hub/SeasonRankingStatus':none,'@/components/hub/TournamentOperations':{ProfileAwards:none.default},'./SteamProfile':none,'./OrganizerAssignment':none,'./AuthPanel':none,'@/components/hub/HubPanel':{default:p=>React.createElement('hub-test',p)},'@/components/hub/MatchHistory':{default:()=>React.createElement('history-test')},'@/store/useLanguageStore':{useLanguageStore:f=>f({language:ru?'ru':'en'})}}).default;
+ test(`profile shows one organizer action and the correct local Dota medal RU=${ru}`,async()=>{
+  const none={default:()=>null};const C=load('components/auth/PlayerDashboard.tsx',{'@/lib/provider-window':{openProviderWindow:()=>{}},'next/link':link,'next/image':{default:({unoptimized,...props})=>React.createElement('img',props)},'@/components/hub/SeasonRankingStatus':none,'@/components/hub/TournamentOperations':{ProfileAwards:none.default},'./SteamProfile':none,'./AuthPanel':none,'@/components/hub/HubPanel':{default:p=>React.createElement('hub-test',p)},'@/components/hub/MatchHistory':none,'@/store/useLanguageStore':{useLanguageStore:f=>f({language:ru?'ru':'en'})}},async url=>Response.json(url==='/api/hub'?{userId:'fixture',organizer:true,teams:[],entries:[],tournaments:[],matches:[]}: {items:[]})).default;
   let view;
   const props={profile:{nickname:'QA',region:'europe'},googleConnected:false,steamId:null};
   await act(async()=>{view=create(React.createElement(C,props));});
   try{
    assert.equal(view.root.findAllByProps({'aria-label':'Dota 2'}).length,0);
-   await act(async()=>view.update(React.createElement(C,{...props,dotaMedal:{tier:5,stars:3,observedAt:'2026-12-22T10:00:00.000Z'}})));
+   assert.equal(view.root.findAllByProps({className:'manage'}).length,1);
+   await act(async()=>view.update(React.createElement(C,{...props,dotaMedal:{tier:6,stars:3,observedAt:'2026-12-22T10:00:00.000Z'}})));
    const dota=view.root.findByProps({'aria-label':'Dota 2'});
+   assert.equal(dota.findByType('img').props.src,'/branding/game-logos/dota2-steam-icon.jpg');
    assert.doesNotMatch(JSON.stringify(view.toJSON()),/OpenDota/);
    await act(async()=>dota.props.onClick());
    const markup=JSON.stringify(view.toJSON());
-   assert.match(markup,ru?/Легенда/:/Legend/);
+   assert.match(markup,ru?/Властелин/:/Ancient/);
+   assert.match(markup,/rank_icon_6\.webp/);
+   assert.match(markup,/rank_star_3\.webp/);
    assert.match(markup,/OpenDota/);
    assert.equal(view.root.findByProps({'aria-label':ru?'Звёзды':'Stars'}).children.join(''),'3 ★');
    assert.match(markup,/2026-12-22T10:00:00.000Z/);
    assert.equal(view.root.findAllByProps({'aria-label':'Counter-Strike 2'}).length,0);
+   assert.equal(view.root.findByProps({className:'organizerBadge'}).children.join(''),ru?'Организатор':'Organizer');
+   await act(async()=>view.update(React.createElement(C,{...props,games:[{id:'dota2',name:'Dota 2'}]})));
+   assert.match(JSON.stringify(view.toJSON()),ru?/Ранг недоступен/:/Rank unavailable/);
+   assert.doesNotMatch(JSON.stringify(view.toJSON()),/rank_icon_|rank_star_/);
+   await act(async()=>view.root.findByProps({className:'manage'}).props.onClick());
+   assert.equal(view.root.findByType('hub-test').props.own,true);
   }finally{await act(async()=>view.unmount());}
  });
 }

@@ -85,10 +85,13 @@ export default function PlayerDashboard({profile,googleConnected,steamId,games:l
  <button className={styles.walletToggle} aria-expanded={wallet} onClick={()=>showWallet(!wallet)}><Wallet size={17}/>{t('Кошелёк','Wallet')}</button>
  {wallet&&<p className={styles.walletNote}>{t('Кошелёк пока недоступен','Wallet currently unavailable')}</p>}
  <div className={styles.avatar} aria-hidden="true">{Array.from(profile.nickname||'?')[0]}</div>
+ <div className={styles.profileName}>
  <h1 translate="no">{profile.nickname||t('Игрок','Player')}</h1>
+ {canManage&&<span className={styles.organizerBadge}>{t('Организатор','Organizer')}</span>}
+ </div>
  <small className={styles.status}><Shield size={16}/> {t('Проверка DEAF|HUB · нет данных','DEAF|HUB verification · unavailable')}</small>
- <div className={styles.roles}><strong><Trophy size={17}/> {canManage?t('Организатор','Organizer'):t('Игрок','Player')}{current&&<Link className={styles.roleEvent} href={url}>{current.title} <ArrowUpRight size={15}/></Link>}</strong>
- {team&&<Link href="/team"><span className={styles.teamMark} aria-hidden="true">{Array.from(team.name.trim())[0]}</span>{team.name}</Link>}</div>
+ {(team||current||!canManage)&&<div className={styles.roles}>{(!canManage||current)&&<strong>{!canManage&&<><Trophy size={17}/> {t('Игрок','Player')}</>}{current&&<Link className={styles.roleEvent} href={url}>{current.title} <ArrowUpRight size={15}/></Link>}</strong>}
+ {team&&<Link href="/team"><span className={styles.teamMark} aria-hidden="true">{Array.from(team.name.trim())[0]}</span>{team.name}</Link>}</div>}
  <h2>{t('Аккаунты и контакты','Accounts and contacts')}</h2>
    <div className={styles.accountStrip} role="group" aria-label={t('Аккаунты и контакты','Accounts and contacts')}>
    {steamId?<div className={styles.stripProvider}><SteamProfile key={steamId} steamId={steamId} ru={ru}/></div>:<Link href="#steam-account" className={styles.stripProvider} aria-label={t('Steam — не привязан. Настроить подключение.','Steam — not connected. Set up connection.')} title={t('Привязать Steam','Link Steam')}><Image src="/auth/steam-mark.svg" width={32} height={32} alt=""/></Link>}
@@ -125,12 +128,16 @@ export default function PlayerDashboard({profile,googleConnected,steamId,games:l
  </div><div className={styles.lower}>{games.length>0&&<div className={styles.games}>
  {games.length>1&&<button className={styles.toggle} aria-expanded={expanded} onClick={()=>expand(!expanded)}><Gamepad2 size={21}/>{t('Мои игры','My games')}<b>{games.length}</b><ChevronDown size={18}/></button>}
  <div className={games.length===1||expanded?styles.open:styles.closed}>
- {games.map(g=><button key={g.id} aria-label={g.name} aria-pressed={game===g.id} onClick={()=>select(game===g.id?'':g.id)}>{g.id==='dota2'?<Image src="/branding/game-logos/dota2.png" width={112} height={22} style={{width:112,height:'auto'}} alt=""/>:<>{gameIcon(g.id)}{g.name}</>}<ChevronDown size={16}/></button>)}
- {selected&&<div>{game==='dota2'&&dotaMedal&&dotaTier?<p>
- <strong>{dotaTier[ru?0:1]}{dotaMedal.stars>0&&<>{' '}<span aria-label={t('Звёзды','Stars')}>{dotaMedal.stars} ★</span></>}</strong><br/>
+ {games.map(g=><button key={g.id} aria-label={g.name} aria-pressed={game===g.id} onClick={()=>select(game===g.id?'':g.id)}>{g.id==='dota2'?<Image unoptimized className={styles.dotaGameMark} src="/branding/game-logos/dota2-steam-icon.jpg" width={28} height={28} alt=""/>:<>{gameIcon(g.id)}{g.name}</>}<ChevronDown size={16}/></button>)}
+ {selected&&<div>{game==='dota2'&&dotaMedal&&dotaTier?<div className={styles.dotaRank}>
+ <span className={styles.medalArt} aria-hidden="true">
+ <Image unoptimized src={`/branding/dota-ranks/rank_icon_${dotaMedal.tier}.webp`} width={64} height={64} alt=""/>
+ {dotaMedal.stars>0&&dotaMedal.stars<=5&&<Image unoptimized src={`/branding/dota-ranks/rank_star_${dotaMedal.stars}.webp`} width={64} height={64} alt=""/>}
+ </span>
+ <p><strong>{dotaTier[ru?0:1]}{dotaMedal.stars>0&&<>{' '}<span aria-label={t('Звёзды','Stars')}>{dotaMedal.stars} ★</span></>}</strong><br/>
  {t('Медаль по данным OpenDota от','OpenDota medal as of')}{' '}
  <time dateTime={dotaMedal.observedAt}>{new Intl.DateTimeFormat(ru?'ru-RU':'en-GB',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(dotaMedal.observedAt))}</time>
- </p>:game==='cs2'&&(selected.verifiedPremier||selected.verifiedFaceit)?<>{selected.verifiedPremier&&<p>Premier · {selected.verifiedPremier}</p>}{selected.verifiedFaceit&&<p>FACEIT · {selected.verifiedFaceit}</p>}</>:<p>{selected.verifiedRank||t('Ранг недоступен','Rank unavailable')}</p>}
+ </p></div>:game==='cs2'&&(selected.verifiedPremier||selected.verifiedFaceit)?<>{selected.verifiedPremier&&<p>Premier · {selected.verifiedPremier}</p>}{selected.verifiedFaceit&&<p>FACEIT · {selected.verifiedFaceit}</p>}</>:<p>{selected.verifiedRank||t('Ранг недоступен','Rank unavailable')}</p>}
  {count!==undefined&&<p>DEAF|HUB · {t('Матчей','Matches')}: {count}{history.value?.nextCursor?'+':''}</p>}
  <button onClick={()=>setActive('history')}>{t('История матчей','Match history')}</button></div>}
  </div></div>}
