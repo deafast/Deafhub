@@ -97,7 +97,7 @@
 }
 .disciplines>.panorama[data-game=dota2] {
  --accent:#dc644a;
- --art:linear-gradient(90deg,#32181e 0%,#32181ef0 34%,#5b22273c 52%,#7d242825 100%),url('/branding/owner-game-tiles/dota2-shadow-fiend.webp');
+ --art:linear-gradient(90deg,#391520 0%,#401624ed 34%,#741a3942 57%,#8c214d9e 100%),url('/branding/owner-game-tiles/dota2-shadow-fiend.webp');
  --crop:center,right 16%;
  --size:100% 100%,120% auto;
  --logo-left:21px;
