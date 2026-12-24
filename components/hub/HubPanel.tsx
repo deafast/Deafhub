@@ -141,7 +141,7 @@ export default function HubPanel({section,own=false,headingLevel=2,profileShowca
  const creationGames=organizerGames.includes(creationGame)?creationGame:(organizerGames[0]??'');
  const games=(['dota2','cs2','fc'] as const).filter(game=>section==='teams'||organizerGames.includes(game))
   .map(game=><option key={game} value={game}>{({dota2:'Dota 2',cs2:'CS2',fc:'EA Sports FC'})[game]}</option>);
- const canManage=(tournament:HubTournament)=>Boolean(data?.organizer&&tournament.organizer_id===data.userId&&organizerGames.includes(tournament.game));
+ const canManage=(tournament:HubTournament)=>Boolean(data?.organizer&&organizerGames.includes(tournament.game)&&(data.siteOwner||tournament.organizer_id===data.userId));
  const title={teams:text('Центр команд','Team center'),tournaments:text('Турниры','Tournaments'),matches:text('Матчи и результаты','Matches and results'),stats:text('Моя статистика DeafHub','My DeafHub statistics')}[section];
  const utcDateTime=new Intl.DateTimeFormat(ru?'ru-RU':'en-GB',{timeZone:'UTC',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'});
  const filteredTournaments=data?filterTournaments(data,game,query,own).filter(t=>

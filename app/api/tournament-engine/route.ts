@@ -48,7 +48,7 @@ export async function POST(req:NextRequest) {
   readOrganizerAccess(client),
  ]);
  if(t.error||!access)return reply({error:'Tournament engine unavailable'},503);
- if(t.data?.organizer_id!==user.id||!allowsOrganizerGame(access,t.data.game))return reply({error:'Organizer required'},403);
+ if(!t.data||!allowsOrganizerGame(access,t.data.game)||(access.kind!=='owner'&&t.data.organizer_id!==user.id))return reply({error:'Organizer required'},403);
  const [stored,prior]=await Promise.all([
   client.from('hub_engines').select('revision,state').eq('tournament_id',p.tournament_id).maybeSingle(),
   client.from('hub_engine_audit').select('command,actor_id').eq('tournament_id',p.tournament_id).eq('request_id',p.request_id).maybeSingle(),

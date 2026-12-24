@@ -5,7 +5,7 @@ const ts = require('typescript');
 const test = require('node:test');
 const uuid = n => '10000000-0000-4000-8000-' + String(n).padStart(12, '0');
 
-function fixture(kind, games, game = 'cs2') {
+function fixture(kind, games, game = 'cs2', own = true) {
  const calls = [];
  const id = uuid(1);
  const client = {
@@ -17,7 +17,7 @@ function fixture(kind, games, game = 'cs2') {
   from(name) {
    calls.push({ name });
    const query = { select: () => query, eq: () => query, maybeSingle: async () => (
-    { data: name === 'hub_tournaments' ? { game, organizer_id: id } : null }
+    { data: name === 'hub_tournaments' ? { game, organizer_id: own ? id : uuid(99) } : null }
    ) };
    return query;
   },
@@ -80,4 +80,19 @@ test('engine write rejects a foreign game before loading revision and audit reco
  }));
  assert.equal(response.status, 403);
  assert.deepEqual(calls.map(call => call.name), ['hub_tournaments', 'hub_my_organizer_access']);
+});
+
+test('only site owner reaches revision checks on another organizer’s tournament in every game', async () => {
+ for (const game of ['dota2', 'cs2', 'fc']) {
+  for (const kind of ['owner', 'legacy', 'scoped']) {
+   const { calls, request, load } = fixture(kind, [game], game, false);
+   const route = load('app/api/tournament-engine/route.ts');
+   const response = await route.POST(request('/api/tournament-engine', {
+    tournament_id: uuid(2), revision: 1, request_id: uuid(3),
+    command: { type: 'schedule', match: 'sample', scheduledAt: null, reason: 'fixture' },
+   }));
+   assert.equal(response.status, kind === 'owner' ? 409 : 403);
+   assert.equal(calls.some(call => call.name === 'hub_engine_audit'), kind === 'owner');
+  }
+ }
 });
