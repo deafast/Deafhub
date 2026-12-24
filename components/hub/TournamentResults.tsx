@@ -7,7 +7,77 @@ type Data={rules:{require_confirmation:boolean}|null;referees:{user_id:string}[]
 const field='mt-2 block w-full rounded-xl border border-white/15 bg-[#0A0F14] p-3 text-white';
 const button='min-h-11 rounded-xl border border-white/15 px-4 py-3 text-[#22D3EE] disabled:opacity-40';
 type PendingSync = 'saved' | 'unknown' | null;
-export default function TournamentResults({id,owner,ru,locked,name,players,showDisputeQueue=false}:{id:string;owner:boolean;ru:boolean;locked:boolean;name:(id:string)=>string;players:{user_id:string;nickname:string;entry_id:string}[];showDisputeQueue?:boolean}){
+type DotaCards = {
+ roster_status:'ready'|'snapshot_unavailable'|'incomplete_roster';
+ cards:{map:number;matchId:string;status:'waiting'|'review'|'verified'}[];
+};
+
+function DotaSeriesCards({tournament,match,ru}:{tournament:string;match:string;ru:boolean}){
+ const [data,setData]=useState<DotaCards|null>(null);
+ const [phase,setPhase]=useState<'closed'|'loading'|'ready'|'unavailable'|'denied'>('closed');
+ const request=useRef<AbortController|null>(null);
+ useEffect(()=>()=>request.current?.abort(),[]);
+ const text=(r:string,e:string)=>ru?r:e;
+
+ function close(){
+  request.current?.abort();
+  request.current=null;
+  setData(null);
+  setPhase('closed');
+ }
+
+ async function load(){
+  if(request.current)return;
+  const controller=new AbortController();
+  request.current=controller;
+  setData(null);
+  setPhase('loading');
+  try{
+   const params=new URLSearchParams({tournament,match});
+   const response=await fetch(`/api/dota-match-import?${params}`,{cache:'no-store',signal:controller.signal});
+   if(controller.signal.aborted)return;
+   if(response.status===401||response.status===403){setPhase('denied');return;}
+   if(!response.ok)throw new Error('Unavailable');
+   const result:DotaCards=await response.json();
+   if(controller.signal.aborted)return;
+   setData(result);
+   setPhase('ready');
+  }catch{
+   if(!controller.signal.aborted)setPhase('unavailable');
+  }finally{
+   if(request.current===controller)request.current=null;
+  }
+ }
+
+ const labels={
+  waiting:text('Ожидает данных','Awaiting data'),
+  review:text('На проверке','Under review'),
+  verified:text('Проверена','Verified'),
+ };
+ return <div className="space-y-2">
+  <button type="button" className={button} aria-expanded={phase!=='closed'} onClick={()=>phase==='closed'?void load():close()}>
+   {phase==='closed'?text('Карты серии BO3','BO3 maps'):text('Скрыть карты серии','Hide series maps')}
+  </button>
+  {phase==='loading'&&<p role="status">{text('Загружаем карты…','Loading maps…')}</p>}
+  {phase==='denied'&&<p role="status">{text('Нет доступа к картам этой серии.','You do not have access to this series’ maps.')}</p>}
+  {phase==='unavailable'&&<div>
+   <p role="alert">{text('Не удалось загрузить карты.','Could not load maps.')}</p>
+   <button type="button" className={button} onClick={()=>void load()}>{text('Повторить загрузку карт','Retry loading maps')}</button>
+  </div>}
+  {data&&<div className="space-y-2 text-sm">
+   {data.cards.length?<ol className="space-y-2">
+    {data.cards.map(card=><li key={card.map} className="flex flex-wrap gap-x-3 gap-y-1">
+     <span>{text('Карта','Map')} {card.map}</span><span className="break-all">Match ID {card.matchId}</span><span>{labels[card.status]}</span>
+    </li>)}
+   </ol>:<p role="status">{text('Сохранённых карт пока нет.','No saved maps yet.')}</p>}
+   {data.roster_status==='snapshot_unavailable'&&<p>{text('Для этой серии нет сохранённых составов.','There are no saved rosters for this series.')}</p>}
+   {data.roster_status==='incomplete_roster'&&<p>{text('Сохранённые данные о составах неполные.','Saved roster data is incomplete.')}</p>}
+  </div>}
+  {phase!=='closed'&&<p className="text-sm text-white/70">{text('Если импорт недоступен, отправьте счёт и доказательства в протоколе ниже или обратитесь к судье.','If import is unavailable, submit the score and evidence in the report below or contact the referee.')}</p>}
+ </div>;
+}
+
+export default function TournamentResults({id,owner,ru,locked,name,players,showDisputeQueue=false,rosterSize}:{id:string;owner:boolean;ru:boolean;locked:boolean;name:(id:string)=>string;players:{user_id:string;nickname:string;entry_id:string}[];showDisputeQueue?:boolean;rosterSize?:number}){
  const [data,setData]=useState<Data|null>(null),[state,setState]=useState<State|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(false);
  const request=useRef<AbortController|null>(null);
  const [queueOpen,setQueueOpen]=useState(false);
@@ -219,7 +289,7 @@ export default function TournamentResults({id,owner,ru,locked,name,players,showD
  {data&&!disputesOnly?<><p>{data.rules?.require_confirmation?text('Для публикации через сетку нужны два подтверждения либо решение судьи. Ручная запись результатов недоступна.','Publication through the bracket requires both confirmations or a referee decision. Legacy manual result entry is unavailable.'):text('Обязательное подтверждение капитанами не включено.','Mandatory captain confirmation is not enabled.')}</p>
  {owner&&!locked?<label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={data.rules?.require_confirmation??false} disabled={mutationsDisabled} onChange={e=>void save({action:'configure',required:e.target.checked})}/>{text('Требовать подтверждение результатов капитанами','Require captain confirmation')}</label>:null}
  {owner?<form className="space-y-3" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void save({action:'assign_referee',user_id:f.get('user_id'),enabled:f.get('enabled')==='yes'});}}><label>{text('Судья турнира · зарегистрированный участник','Tournament referee · registered participant')}<select name="user_id" className={field} required><option value="">{text('Выберите участника','Select a participant')}</option>{[...new Map(players.map(p=>[p.user_id,p])).values()].map(p=><option key={p.user_id} value={p.user_id}>{p.nickname}{data.referees.some(r=>r.user_id===p.user_id)?text(' · судья',' · referee'):''}</option>)}</select></label><select name="enabled" aria-label={text('Действие с ролью судьи','Referee role action')} className={field}><option value="yes">{text('Назначить','Assign')}</option><option value="no">{text('Снять роль','Remove role')}</option></select><p className="text-sm text-white/70">{text('Судья не может рассматривать собственный матч. Роль не даёт доступ к настройкам, составам и наградам.','Referees cannot adjudicate their own matches. This role does not grant access to settings, rosters or awards.')}</p><button disabled={mutationsDisabled} className={button}>{text('Сохранить роль','Save role')}</button></form>:null}
- {state?state.matches.filter(m=>m.a&&m.b&&['ready','finished'].includes(m.status)).map(m=>{const entry=data.captainEntries.find(e=>e===m.a||e===m.b),report=data.reports.find(r=>r.match_id===m.id&&r.is_current),votes=data.confirmations.filter(c=>c.report_id===report?.id),participant=players.some(p=>p.user_id===data.userId&&[m.a,m.b].includes(p.entry_id)),judge=!participant&&(owner||data.referees.some(r=>r.user_id===data.userId));return entry||report||judge?<article key={m.id} className="space-y-3 border-t border-white/10 pt-4"><h5 className="font-bold">{m.id} · {name(m.a!)} — {name(m.b!)}</h5>{report?<>{reportDetails(report,votes)}{report.decided_by?<p className="break-words text-sm">{text('Решение судьи','Referee decision')}: {report.decision_reason}</p>:null}
+ {state?state.matches.filter(m=>m.a&&m.b&&['ready','finished'].includes(m.status)).map(m=>{const entry=data.captainEntries.find(e=>e===m.a||e===m.b),report=data.reports.find(r=>r.match_id===m.id&&r.is_current),votes=data.confirmations.filter(c=>c.report_id===report?.id),participant=players.some(p=>p.user_id===data.userId&&[m.a,m.b].includes(p.entry_id)),judge=!participant&&(owner||data.referees.some(r=>r.user_id===data.userId));return entry||report||judge?<article key={m.id} className="space-y-3 border-t border-white/10 pt-4"><h5 className="font-bold">{m.id} · {name(m.a!)} — {name(m.b!)}</h5>{state.game==='dota2'&&state.config?.bestOf===3&&rosterSize===5&&(entry||judge)?<DotaSeriesCards key={id+':'+m.id+':'+data.userId} tournament={id} match={m.id} ru={ru}/>:null}{report?<>{reportDetails(report,votes)}{report.decided_by?<p className="break-words text-sm">{text('Решение судьи','Referee decision')}: {report.decision_reason}</p>:null}
  {entry?<form className="space-y-3" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void save({action:'confirm',match_id:m.id,entry_id:entry,report_id:report.id,accepted:f.get('accepted')==='yes',reason:f.get('reason')});}}><label>{text('Подтверждение протокола','Report confirmation')}<select name="accepted" className={field}><option value="yes">{text('Подтверждаю счёт','Confirm score')}</option><option value="no">{text('Оспариваю счёт','Dispute score')}</option></select></label><label>{text('Комментарий / основание возражения','Comment / reason for dispute')}<textarea name="reason" className={field} maxLength={2000}/></label><button disabled={mutationsDisabled} className={button}>{text('Сохранить решение капитана','Save captain response')}</button></form>:null}
  {judge?decisionForm(m.id,report.id):null}</>:null}
  {entry?<form className="space-y-3" onSubmit={e=>submit(e,m.id,entry)}><p className="text-sm text-white/70">{state.game==='fc'?text('Голы матча; пенальти указываются отдельно при необходимости.','Match goals; enter shootout scores separately if needed.'):text('Количество побед в серии.','Number of wins in the series.')}</p><div className="grid grid-cols-2 gap-3"><label>{name(m.a!)}<input type="number" name="a" className={field} min={0} max={1000} step={1} required/></label><label>{name(m.b!)}<input type="number" name="b" className={field} min={0} max={1000} step={1} required/></label>{state.game==='fc'?<><label>{text('Пенальти · первая сторона','Shootout · first side')}<input name="pa" type="number" min={0} max={1000} step={1} className={field}/></label><label>{text('Пенальти · вторая сторона','Shootout · second side')}<input name="pb" type="number" min={0} max={1000} step={1} className={field}/></label></>:null}</div><label>{text('Доказательства: описание, ссылка на запись или скриншот','Evidence: description, recording or screenshot link')}<textarea name="evidence" className={field} maxLength={2000}/></label><p className="text-sm text-white/70">{text('Новый счёт отменяет прежние подтверждения. Он не меняет сетку автоматически.','A new report requires fresh confirmations. It does not update the bracket automatically.')}</p><button disabled={mutationsDisabled} className={button}>{text('Отправить протокол','Submit report')}</button></form>:null}</article>:null;}):<p>{text('Протоколы появятся после запуска сетки.','Reports become available after bracket launch.')}</p>}</>:null}
