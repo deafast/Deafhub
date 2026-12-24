@@ -45,7 +45,7 @@ export default function PlayerDashboard({profile,googleConnected,steamId,games:l
  const ru=useLanguageStore(s=>s.language==='ru');
  const t=(r:string,e:string)=>ru?r:e;
  const [active,setActive]=useState<'overview'|'history'|'organization'>('overview');
- const [game,select]=useState('');
+ const [game,select]=useState<string|null>(null);
  const hub=usePrivateData<HubData>('/api/hub');
  const history=usePrivateData<HistoryPage>('/api/match-history');
  const data=hub.value,stats=data?.stats;
@@ -59,8 +59,9 @@ export default function PlayerDashboard({profile,googleConnected,steamId,games:l
  const ready=scheduled?.[0];
  const current=data?.tournaments.find(t=>t.id===ready?.tournament_id)||mine[0];
  const url=current?'/tournaments?tournament='+encodeURIComponent(current.id)+'#tournament-'+encodeURIComponent(current.id):'';
- const selected=games.find(g=>g.id===game);
- const count=history.value?.items.filter(m=>m.game===game).length;
+ const selectedGame=game??(dotaTier?'dota2':'');
+ const selected=games.find(g=>g.id===selectedGame);
+ const count=history.value?.items.filter(m=>m.game===selectedGame).length;
  const percent=stats?.matches?Math.round(stats.wins*100/stats.matches):null;
  const [shared,setShared]=useState('');
  const [expanded,expand]=useState(false);
@@ -68,13 +69,17 @@ export default function PlayerDashboard({profile,googleConnected,steamId,games:l
  const recent=history.value?.items[0];
  const series=history.value?.items.filter(m=>m.confirmed_at).slice(0,8).reverse()||[];
 
- const gameIcon=(id:string)=>id==='dota2'||id==='cs2'||id==='fc'?<Image width={34} height={34} alt="" src={'/branding/game-logos/'+(id==='fc'?'ea-sports-fc.svg':id==='cs2'?'cs2.svg':'dota2.png')}/>:<Gamepad2 size={22}/>;
+ const gameIcon=(id:string)=>id==='dota2'||id==='cs2'||id==='fc'?<Image width={34} height={34} alt="" src={'/branding/game-logos/'+(id==='fc'?'ea-sports-fc.svg':id==='cs2'?'cs2.svg':'dota2-steam-icon.jpg')}/>:<Gamepad2 size={22}/>;
  async function share(){
   try{await navigator.clipboard.writeText(profile.nickname);setShared(t('Ник скопирован','Nickname copied'))}
   catch{setShared(t('Не удалось скопировать ник','Could not copy nickname'))}
  }
  const loading=t('Загрузка…','Loading…');
  const failure=(retry:()=>void)=><div role="alert">{t('Ошибка загрузки','Loading failed')} <button onClick={retry}>{t('Повторить','Retry')}</button></div>;
+ const walletControl=<>
+ <button className={styles.walletToggle} aria-expanded={wallet} onClick={()=>showWallet(!wallet)}><Wallet size={17}/>{t('Кошелёк','Wallet')}</button>
+ {wallet&&<p className={styles.walletNote}>{t('Кошелёк пока недоступен','Wallet currently unavailable')}</p>}
+ </>;
  return <section className={styles.profile} data-player-profile="">
  <div className={styles.inner}>
  <nav className={active==='overview'?styles.overviewTabs:undefined} aria-label={t('Профиль','Profile')}>
@@ -82,8 +87,7 @@ export default function PlayerDashboard({profile,googleConnected,steamId,games:l
  </nav>
  {active==='history'?<MatchHistory/>:active==='organization'&&canManage?<HubPanel section="tournaments" own/>:<div className={styles.grid}>
  <section className={styles.identity}>
- <button className={styles.walletToggle} aria-expanded={wallet} onClick={()=>showWallet(!wallet)}><Wallet size={17}/>{t('Кошелёк','Wallet')}</button>
- {wallet&&<p className={styles.walletNote}>{t('Кошелёк пока недоступен','Wallet currently unavailable')}</p>}
+ <div className={styles.mobileWallet}>{walletControl}</div>
  <div className={styles.avatar} aria-hidden="true">{Array.from(profile.nickname||'?')[0]}</div>
  <div className={styles.profileName}>
  <h1 translate="no">{profile.nickname||t('Игрок','Player')}</h1>
@@ -103,9 +107,17 @@ export default function PlayerDashboard({profile,googleConnected,steamId,games:l
  <button aria-label={t('Копировать ник','Copy nickname')} onClick={share}><Share2 size={16}/>{t('Копировать ник','Copy nickname')}</button></div>
  {!steamId&&<div id="steam-account" className={styles.steamLink}><AuthPanel steamOnly/></div>}
  {shared&&<small role="status">{shared}</small>}
- {canManage&&<button className={styles.manage} onClick={()=>setActive('organization')}><Trophy size={20}/>{t('Организация','Organization')} <ArrowUpRight size={17}/></button>}
  </section>
  <div className={styles.center}>
+ {canManage&&<section className={styles.organizerPanel}>
+ <h2><Trophy size={20} aria-hidden="true"/>{t('Кабинет организатора','Organizer workspace')}</h2>
+ <button type="button" className={styles.manage} onClick={()=>setActive('organization')}>
+ <Trophy className={styles.mobileOrgIcon} size={20} aria-hidden="true"/>
+ <span className={styles.desktopOrgText}>{t('Открыть кабинет','Open workspace')}</span>
+ <span className={styles.mobileOrgText}>{t('Организация','Organization')}</span>
+ <ArrowUpRight size={17} aria-hidden="true"/>
+ </button>
+ </section>}
  {hub.failed?failure(hub.reload):!data?<p role="status">{loading}</p>:null}
  {current&&ready&&<section className={styles.action}><h2><TriangleAlert size={23}/>{t('Назначен матч','Match assigned')}</h2>
  <p>{(ready.scheduled_at||(!ready.engine_match&&ready.starts_at))?new Date(ready.scheduled_at||ready.starts_at).toLocaleString(ru?'ru-RU':'en-GB',{timeZone:'UTC'})+' UTC':t('Время уточняется','Time pending')}</p>
@@ -121,15 +133,21 @@ export default function PlayerDashboard({profile,googleConnected,steamId,games:l
  <div>{t('Матчи','Matches')}<strong>{stats?.matches??'—'}</strong></div>
  </div>
  {recent&&<button className={styles.latest} onClick={()=>setActive('history')}><Clock size={16}/>{recent.tournament_title} · {recent.player_a} — {recent.player_b} ›</button>}
- {stats&&percent!==null?<div className={styles.numbers}>
- <div className={styles.ring} style={{background:'conic-gradient(#39D6C1 '+percent+'%,#31405a 0)'}}><b>{percent}%<small>{t('побед','wins')}</small></b></div>
- {[[t('Матчи','Matches'),stats.matches],[t('Победы','Wins'),stats.wins],[t('Поражения','Losses'),stats.matches-stats.wins-stats.draws],[t('Ничьи','Draws'),stats.draws]].map(([label,n])=><div key={label}><small>{label}</small><strong>{n}</strong></div>)}
- </div>:stats?<p>{t('Пока нет сыгранных матчей','No games played yet')}</p>:null}
+ {stats&&<div className={styles.numbers}>
+ <div className={styles.ring} style={percent===null?undefined:{background:`conic-gradient(#39D6C1 ${percent}%,#31405a 0)`}}>
+ <b><small>{t('Винрейт','Win rate')}</small>{percent===null?'—':percent+'%'}
+ {percent!==null&&<small>{stats.wins}–{stats.matches-stats.wins-stats.draws}{stats.draws?`–${stats.draws}`:''}</small>}</b>
+ </div>
+ <dl className={styles.statCounts}>
+ {[[t('Матчи','Matches'),stats.matches],[t('Победы','Wins'),stats.wins],[t('Поражения','Losses'),stats.matches-stats.wins-stats.draws]].map(([label,n])=><div key={label}><dt>{label}</dt><dd>{n}</dd></div>)}
+ </dl>
+ </div>}
+ {stats&&percent===null&&<p className={styles.mobileEmptyStats}>{t('Пока нет сыгранных матчей','No games played yet')}</p>}
  </div><div className={styles.lower}>{games.length>0&&<div className={styles.games}>
  {games.length>1&&<button className={styles.toggle} aria-expanded={expanded} onClick={()=>expand(!expanded)}><Gamepad2 size={21}/>{t('Мои игры','My games')}<b>{games.length}</b><ChevronDown size={18}/></button>}
  <div className={games.length===1||expanded?styles.open:styles.closed}>
- {games.map(g=><button key={g.id} aria-label={g.name} aria-pressed={game===g.id} onClick={()=>select(game===g.id?'':g.id)}>{g.id==='dota2'?<Image unoptimized className={styles.dotaGameMark} src="/branding/game-logos/dota2-steam-icon.jpg" width={28} height={28} alt=""/>:<>{gameIcon(g.id)}{g.name}</>}<ChevronDown size={16}/></button>)}
- {selected&&<div>{game==='dota2'&&dotaMedal&&dotaTier?<div className={styles.dotaRank}>
+ {games.map(g=><button key={g.id} aria-label={g.name} aria-pressed={selectedGame===g.id} onClick={()=>select(selectedGame===g.id?'':g.id)}>{g.id==='dota2'?<><Image unoptimized className={styles.dotaGameMark} src="/branding/game-logos/dota2-steam-icon.jpg" width={28} height={28} alt=""/><span>Dota 2</span></>:<>{gameIcon(g.id)}{g.name}</>}<ChevronDown size={16}/></button>)}
+ {selected&&<div>{selectedGame==='dota2'&&dotaMedal&&dotaTier?<div className={styles.dotaRank}>
  <span className={styles.medalArt} aria-hidden="true">
  <Image unoptimized src={`/branding/dota-ranks/rank_icon_${dotaMedal.tier}.webp`} width={64} height={64} alt=""/>
  {dotaMedal.stars>0&&dotaMedal.stars<=5&&<Image unoptimized src={`/branding/dota-ranks/rank_star_${dotaMedal.stars}.webp`} width={64} height={64} alt=""/>}
@@ -137,16 +155,19 @@ export default function PlayerDashboard({profile,googleConnected,steamId,games:l
  <p><strong>{dotaTier[ru?0:1]}{dotaMedal.stars>0&&<>{' '}<span aria-label={t('Звёзды','Stars')}>{dotaMedal.stars} ★</span></>}</strong><br/>
  {t('Медаль по данным OpenDota от','OpenDota medal as of')}{' '}
  <time dateTime={dotaMedal.observedAt}>{new Intl.DateTimeFormat(ru?'ru-RU':'en-GB',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(dotaMedal.observedAt))}</time>
- </p></div>:game==='cs2'&&(selected.verifiedPremier||selected.verifiedFaceit)?<>{selected.verifiedPremier&&<p>Premier · {selected.verifiedPremier}</p>}{selected.verifiedFaceit&&<p>FACEIT · {selected.verifiedFaceit}</p>}</>:<p>{selected.verifiedRank||t('Ранг недоступен','Rank unavailable')}</p>}
+ </p></div>:selectedGame==='cs2'&&(selected.verifiedPremier||selected.verifiedFaceit)?<>{selected.verifiedPremier&&<p>Premier · {selected.verifiedPremier}</p>}{selected.verifiedFaceit&&<p>FACEIT · {selected.verifiedFaceit}</p>}</>:<p>{selected.verifiedRank||t('Ранг недоступен','Rank unavailable')}</p>}
  {count!==undefined&&<p>DEAF|HUB · {t('Матчей','Matches')}: {count}{history.value?.nextCursor?'+':''}</p>}
  <button onClick={()=>setActive('history')}>{t('История матчей','Match history')}</button></div>}
  </div></div>}
- {series.length>1&&<div className={styles.chart}><small>{t('Подтверждённые матчи · накопительно','Confirmed matches · cumulative')}</small>
+ {series.length>1?<div className={styles.chart}><small>{t('Подтверждённые матчи · накопительно','Confirmed matches · cumulative')}</small>
  <svg viewBox="0 0 260 110" role="img" aria-label={t('Число подтверждённых матчей по играм','Confirmed matches by game')}>
  {[20,45,70,95].map(y=><path key={y} d={'M0 '+y+' H260'} stroke="#ffffff1f"/>)}
  {Array.from(new Set(series.map(m=>m.game))).map((id,i)=><polyline key={id} fill="none" stroke={['#39d6c1','#75adff','#ffd07c'][i]} strokeWidth="3" points={series.map((_,j)=>[5+250*j/(series.length-1),100-90*series.slice(0,j+1).filter(m=>m.game===id).length/series.length].join(',')).join(' ')}/>)}
  </svg>
  {Array.from(new Set(series.map(m=>m.game))).map((id,i)=><span key={id} style={{color:['#39d6c1','#75adff','#ffd07c'][i]}}>{id.toUpperCase()} · {series.filter(m=>m.game===id).length} </span>)}
+ </div>:<div className={styles.emptyChart}>
+ <small>{t('Динамика матчей','Match activity')}</small>
+ <p>{history.failed?t('История недоступна','History unavailable'):!history.value?loading:t('Недостаточно данных для графика','Not enough data for a chart')}</p>
  </div>}</div>
  </section>
  </div>
@@ -154,6 +175,7 @@ export default function PlayerDashboard({profile,googleConnected,steamId,games:l
  <section className={styles.teamPanel}><h2>{t('Команда','Team')}</h2>
  {teams.map(row=><div key={row.id}><strong>{row.name}</strong><div className={styles.roster}>{data?.members.filter(m=>m.team_id===row.id).slice(0,5).map(m=><span key={m.user_id} title={m.nickname} aria-label={m.nickname}>{Array.from(m.nickname||'?')[0]}</span>)}</div></div>)}
  <Link href="/team">{t('Состав и приглашения','Roster and invitations')}</Link></section>
+ <section className={styles.desktopWallet}><h2>{t('Кошелёк','Wallet')}</h2>{walletControl}</section>
 
  <section className={styles.recentPanel}><h2>{t('Последние матчи','Recent matches')}</h2>
  {history.failed?failure(history.reload):!history.value?loading:history.value.items.length?history.value.items.slice(0,2).map(m=><button key={m.match_id} onClick={()=>setActive('history')}><span>{gameIcon(m.game)}</span><span>{m.tournament_title}<small>{m.player_a} · {m.player_b}</small></span>{m.score_a!==null&&m.score_b!==null&&<b>{m.score_a}:{m.score_b}</b>}</button>):<p>{t('Нет подтверждённых матчей','No confirmed matches')}</p>}

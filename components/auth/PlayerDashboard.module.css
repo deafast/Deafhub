@@ -192,3 +192,63 @@
  .identity:has(.stripProvider>p) .accountStrip{grid-row:5;justify-self:stretch}
  .grid .identity:has(.stripProvider>p) .tools{padding-right:0}
 }
+
+.mobileWallet,.mobileOrgIcon,.mobileOrgText,.grid .mobileEmptyStats,.grid .emptyChart{display:none}
+.organizerPanel h2{color:#eafbf7}
+.organizerPanel .manage{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid #39d6c166;border-radius:10px;font-weight:700;cursor:pointer}
+.profile :is(a,button,summary):focus-visible{outline:2px solid #39d6c1;outline-offset:3px}
+
+@media(min-width:1100px){
+ :global(body):has(.profile) :global(#main-root)>:global(header)>div{height:79px}
+ .profile{padding:46px 26px 64px}
+ .inner{max-width:1384px}
+ .grid{grid-template-columns:minmax(0,24fr) minmax(0,49fr) minmax(0,25fr);gap:20px}
+ .grid section,.extras>details,.grid .identity{border-radius:14px;border-color:#34445b;background:linear-gradient(145deg,#192b40,#152238)}
+ .grid .identity{padding:23px 18px 18px;gap:12px}
+ .avatar{width:150px;margin:6px auto 0;border:4px solid transparent;background:linear-gradient(145deg,#173e47,#152238) padding-box,linear-gradient(145deg,#53e4d3,#22d3ee 58%,#286c87) border-box;box-shadow:0 0 20px #39d6c133;color:#99e8df}
+ .profileName{flex-direction:column-reverse;gap:6px}
+ .profileName h1{font-size:29px;line-height:1.15}
+ .grid .roles{justify-content:space-between;padding:8px 11px;background:#21334a}
+ .grid .roles strong:not(:has(>svg)){display:none}
+ .grid .roles:has(>strong:only-child):not(:has(>strong>svg)){display:none}
+ .accountStrip{justify-content:flex-start;padding:0 0 10px}
+ .identity h2{margin-top:4px}
+ .tools>*{background:#24354a}
+ .grid .organizerPanel{min-height:128px;border:2px solid transparent;border-radius:14px;padding:16px 18px;background:linear-gradient(110deg,#163d46,#15293e) padding-box,linear-gradient(110deg,#39d6c1,#22d3ee 55%,#24718a) border-box;box-shadow:0 0 16px #22d3ee24}
+ .organizerPanel h2 svg{color:#75dbd5}
+ .organizerPanel .manage{justify-self:center;min-height:40px;padding-inline:16px;background:linear-gradient(110deg,#39d6c1,#63d9eb);color:#0b1220}
+ .grid .stats{gap:15px}
+ .numbers{grid-template-columns:minmax(112px,154px) minmax(0,1fr);align-items:center;gap:17px}
+ .numbers .ring{grid-row:auto;width:min(100%,132px);background:#41566b;padding:8px;box-shadow:0 0 0 1px #59718b}
+ .ring b{color:#f1f5f9}
+ .statCounts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .statCounts>div{padding:9px 10px;border:1px solid #42556d;border-radius:9px;background:#23354a}
+ .statCounts dt{font-size:12px;color:#a6b4c7}
+ .statCounts dd{font-size:23px;font-weight:700}
+ .lower{gap:12px}
+ .games,.chart,.grid .emptyChart{display:block;border:1px solid #354c63;border-radius:10px;background:#203349;padding:9px 11px;min-width:0}
+ .chart:only-child,.emptyChart:only-child{grid-column:1/-1}
+ .games button{justify-content:flex-start;margin:0;padding:4px;min-height:38px;border:0;background:none}
+ .games button[aria-pressed=true]{color:#eafbf7}
+ .games button img.dotaGameMark{width:28px;height:28px}
+ .medalArt{width:42px;height:42px;flex-basis:42px}
+ .grid .emptyChart p{display:grid;place-items:center;min-height:81px;margin-top:6px;text-align:center;padding:5px;font-size:12px;background:repeating-linear-gradient(0deg,#91aabd18 0 1px,transparent 1px 18px),repeating-linear-gradient(90deg,#91aabd18 0 1px,transparent 1px 24px);border-left:1px solid #516a81;border-bottom:1px solid #516a81}
+ .grid .desktopWallet .walletToggle{display:flex;align-items:center;gap:7px;min-height:40px;justify-self:start}
+ .grid .desktopWallet .walletNote{text-align:left}
+ .inner .overviewTabs{width:calc((100% - 40px)*24/98)}
+}
+
+@media(min-width:1100px) and (prefers-reduced-motion:no-preference){
+ .organizerPanel .manage{transition:filter 180ms ease}
+ .organizerPanel .manage:hover{filter:brightness(1.09)}
+}
+
+@media(max-width:1099px){
+ .mobileWallet{display:contents}
+ .mobileWallet .walletToggle{display:flex;grid-area:1/3;align-items:center;gap:6px;min-height:44px;padding:6px;border:1px solid #ffffff19;border-radius:10px;background:#ffffff0b;font-size:12px}
+ .grid .mobileEmptyStats,.mobileOrgText,.mobileOrgIcon{display:initial}
+ .desktopWallet,.desktopOrgText,.organizerPanel h2{display:none!important}
+ .grid .organizerPanel{order:0;padding:0;border:0;background:none}
+ .organizerPanel .manage{justify-content:flex-start;min-height:44px;background:linear-gradient(100deg,#123145,#152238)}
+ .organizerPanel .manage svg:last-child{margin-left:auto}
+}

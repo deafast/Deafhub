@@ -47,6 +47,7 @@ for(const ru of [true,false]){
    await act(async()=>view.update(React.createElement(C,{...props,dotaMedal:{tier:6,stars:3,observedAt:'2026-12-22T10:00:00.000Z'}})));
    const dota=view.root.findByProps({'aria-label':'Dota 2'});
    assert.equal(dota.findByType('img').props.src,'/branding/game-logos/dota2-steam-icon.jpg');
+   await act(async()=>dota.props.onClick());
    assert.doesNotMatch(JSON.stringify(view.toJSON()),/OpenDota/);
    await act(async()=>dota.props.onClick());
    const markup=JSON.stringify(view.toJSON());
