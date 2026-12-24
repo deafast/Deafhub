@@ -8,8 +8,8 @@ import styles from './OrganizerDashboard.module.css';
 
 const brands = {
  dota2: { image: '/branding/game-logos/dota2-steam-icon.jpg', mode: ['Турниры', 'Tournaments'] },
- cs2: { image: '/branding/game-logos/cs2.svg', mode: ['Турниры и черновики', 'Tournaments and drafts'] },
- fc: { image: '/branding/game-logos/ea-sports-fc.svg', mode: ['1×1 · Турниры и черновики', '1×1 · Tournaments and drafts'] },
+ cs2: { image: '/branding/game-logos/cs2-cabinet.png', mode: ['Турниры и черновики', 'Tournaments and drafts'] },
+ fc: { image: '/branding/game-logos/ea-sports-fc-cabinet.png', mode: ['1×1 · Турниры и черновики', '1×1 · Tournaments and drafts'] },
 };
 
 type Props = {

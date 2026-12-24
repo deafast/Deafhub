@@ -25,7 +25,6 @@
 .disciplines button>svg{margin-left:auto}
 .brand{width:46px;height:46px;flex:0 0 46px;display:grid;place-items:center;background:#192b41;border:1px solid #3a526a;border-radius:9px}
 .brand img{width:32px;height:32px;object-fit:contain}
-[data-game=fc] .brand img{filter:brightness(0) invert(1)}
 .card{padding:14px;scroll-margin-top:90px}
 .card h2,.card summary{font-size:17px;font-weight:700}
 .card summary{cursor:pointer;min-height:32px}
