@@ -8,6 +8,7 @@ import MatchHistory from '@/components/hub/MatchHistory';
 import HubPanel from '@/components/hub/HubPanel';
 import AuthPanel from './AuthPanel';
 import SteamProfile from './SteamProfile';
+import DotaPublicMatchGuide from '@/components/hub/DotaPublicMatchGuide';
 import {useLanguageStore} from '@/store/useLanguageStore';
 import type {PlayerProfile} from '@/lib/profile';
 import type {HubData} from '@/lib/hub-types';
@@ -106,6 +107,7 @@ export default function PlayerDashboard({profile,googleConnected,steamId,games:l
  <div className={styles.tools}><Link href="/profile/settings" aria-label={t('Редактировать профиль','Edit profile')}><Pencil size={16}/>{t('Профиль','Edit profile')}</Link>
  <button aria-label={t('Копировать ник','Copy nickname')} onClick={share}><Share2 size={16}/>{t('Копировать ник','Copy nickname')}</button></div>
  {!steamId&&<div id="steam-account" className={styles.steamLink}><AuthPanel steamOnly/></div>}
+ {steamId&&<DotaPublicMatchGuide ru={ru} profile/>}
  {shared&&<small role="status">{shared}</small>}
  </section>
  <div className={styles.center}>

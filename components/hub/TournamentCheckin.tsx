@@ -1,8 +1,9 @@
 'use client';
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
+import DotaPublicMatchGuide from './DotaPublicMatchGuide';
 type Window={version:string;enabled:boolean;opens_at:string|null;closes_at:string|null};
 type Checkin={entry_id:string;user_id:string;ready:boolean;window_version:string;rules_version:string;policy_version:string|null};
-type Props={id:string;owner:boolean;ru:boolean;locked:boolean;userId:string;players:{entry_id:string;user_id:string;nickname:string}[];entries:{id:string;status:string}[];policyVersion:string|null;name:(id:string)=>string};
+type Props={id:string;owner:boolean;ru:boolean;game?:string;locked:boolean;userId:string;players:{entry_id:string;user_id:string;nickname:string}[];entries:{id:string;status:string}[];policyVersion:string|null;name:(id:string)=>string};
 const field='mt-2 block w-full rounded-xl border border-white/15 bg-[#0A0F14] p-3 text-white';
 const button='rounded-xl bg-[#22D3EE] px-4 py-3 font-bold text-[#0A0F14] disabled:opacity-40';
 type PendingSync='saved'|'unknown'|null;
@@ -17,7 +18,7 @@ const errors:Record<string,[string,string]>={
  'Confirm current participation rules first':['Сначала подтвердите актуальные условия участия.','Confirm the current participation rules first.'],
  'Sign in required':['Войдите в аккаунт.','Sign in to continue.'],
 };
-export default function TournamentCheckin({id,owner,ru,locked,userId,players,entries,policyVersion,name}:Props){
+export default function TournamentCheckin({id,owner,ru,game,locked,userId,players,entries,policyVersion,name}:Props){
  const [data,setData]=useState<{window:Window|null;checkins:Checkin[];rulesVersion:string}|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(false);
  const request=useRef<AbortController|null>(null);
  const lifecycle=useRef(0),working=useRef(false),pending=useRef<PendingSync>(null);
@@ -120,6 +121,7 @@ export default function TournamentCheckin({id,owner,ru,locked,userId,players,ent
  const dates=(v:string|null)=>v?new Intl.DateTimeFormat(ru?'ru-RU':'en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'}).format(new Date(v))+' UTC':'—';
  return <section className="space-y-4 rounded-2xl border border-white/10 p-4"><h4 className="font-bold">{text('Готовность к турниру · Check-in','Tournament check-in')}</h4>
  <p className="text-sm text-white/70">{text('Каждый допущенный игрок подтверждает готовность лично. Это отдельное действие после принятия правил.','Every approved player checks in personally, separately from accepting the rules.')}</p>
+ {game==='dota2'&&w?.enabled&&entries.some(e=>e.status==='approved'&&players.some(p=>p.entry_id===e.id&&p.user_id===userId))&&<DotaPublicMatchGuide ru={ru}/>}
  {error?<p role="alert" className="text-red-300">{readable(error)}</p>:null}{notice?<p role="status">{text('Готовность обновлена.','Check-in updated.')}</p>:null}
  {!data&&!error?<p role="status">{text('Загрузка…','Loading…')}</p>:null}
  {data?<p>{w?.enabled?`${dates(w.opens_at)} — ${dates(w.closes_at)}`:text('Обязательный check-in не включён.','Required check-in is not enabled.')}</p>:null}
