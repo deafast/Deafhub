@@ -8,6 +8,7 @@ const field='mt-2 block w-full rounded-xl border border-white/15 bg-[#0A0F14] p-
 const button='min-h-11 rounded-xl border border-white/15 px-4 py-3 text-[#22D3EE] disabled:opacity-40';
 type PendingSync = 'saved' | 'unknown' | null;
 type DotaCards = {
+ captain?:boolean;
  roster_status:'ready'|'snapshot_unavailable'|'incomplete_roster';
  cards:{map:number;matchId:string;status:'waiting'|'review'|'verified'}[];
 };
@@ -16,14 +17,40 @@ function DotaSeriesCards({tournament,match,ru}:{tournament:string;match:string;r
  const [data,setData]=useState<DotaCards|null>(null);
  const [phase,setPhase]=useState<'closed'|'loading'|'ready'|'unavailable'|'denied'>('closed');
  const request=useRef<AbortController|null>(null);
- useEffect(()=>()=>request.current?.abort(),[]);
+ const claimRequest=useRef<AbortController|null>(null);
+ const [importing,setImporting]=useState(false),[importStatus,setImportStatus]=useState('');
+ useEffect(()=>()=>{request.current?.abort();claimRequest.current?.abort();},[]);
  const text=(r:string,e:string)=>ru?r:e;
 
  function close(){
+  if(claimRequest.current)return;
   request.current?.abort();
   request.current=null;
   setData(null);
   setPhase('closed');
+ }
+
+ async function importMap(event:FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  if(claimRequest.current)return;
+  const form=new FormData(event.currentTarget);
+  const controller=new AbortController();
+  claimRequest.current=controller;
+  setImporting(true);
+  setImportStatus('');
+  try{
+   const result=await fetch('/api/dota-match-import',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({tournament,match,id:form.get('id'),map:Number(form.get('map'))}),signal:controller.signal});
+   const value=await result.json();
+   if(controller.signal.aborted)return;
+   setImportStatus(value.status);
+   if(result.ok&&value.status==='verified')await load();
+  }catch{
+   if(!controller.signal.aborted)setImportStatus('unavailable');
+  }finally{
+   if(claimRequest.current===controller)claimRequest.current=null;
+   if(!controller.signal.aborted)setImporting(false);
+  }
  }
 
  async function load(){
@@ -55,7 +82,7 @@ function DotaSeriesCards({tournament,match,ru}:{tournament:string;match:string;r
   verified:text('Проверена','Verified'),
  };
  return <div className="space-y-2">
-  <button type="button" className={button} aria-expanded={phase!=='closed'} onClick={()=>phase==='closed'?void load():close()}>
+  <button type="button" className={button} disabled={importing} aria-expanded={phase!=='closed'} onClick={()=>phase==='closed'?void load():close()}>
    {phase==='closed'?text('Карты серии BO3','BO3 maps'):text('Скрыть карты серии','Hide series maps')}
   </button>
   {phase==='loading'&&<p role="status">{text('Загружаем карты…','Loading maps…')}</p>}
@@ -72,7 +99,18 @@ function DotaSeriesCards({tournament,match,ru}:{tournament:string;match:string;r
    </ol>:<p role="status">{text('Сохранённых карт пока нет.','No saved maps yet.')}</p>}
    {data.roster_status==='snapshot_unavailable'&&<p>{text('Для этой серии нет сохранённых составов.','There are no saved rosters for this series.')}</p>}
    {data.roster_status==='incomplete_roster'&&<p>{text('Сохранённые данные о составах неполные.','Saved roster data is incomplete.')}</p>}
+   {data.captain&&data.roster_status==='ready'&&data.cards.length<3&&
+    (data.cards.length<2||data.cards.every(card=>card.status==='verified'))&&<form onSubmit={importMap} className="space-y-2">
+    <label className="block">{text('Публичный Match ID','Public Match ID')}<input className={field} name="id" inputMode="numeric" pattern="[0-9]{1,19}" maxLength={19} required disabled={importing}/></label>
+    <input type="hidden" name="map" value={data.cards.length+1}/>
+    <p>{text('В OpenDota отправляется только Match ID. Счёт серии подтверждается отдельно.','Only the Match ID is sent to OpenDota. The series score is confirmed separately.')}</p>
+    <button className={button} disabled={importing}>{importing?text('Проверяем…','Checking…'):text('Импортировать карту','Import map')}</button>
+   </form>}
   </div>}
+  {importStatus&&<p role="status">{importStatus==='verified'?text('Карта проверена и сохранена.','Map verified and saved.'):
+   importStatus==='waiting'?text('Данные ещё недоступны. Повторите позже или заполните ручной протокол.','Data is not available yet. Try again later or use the manual report.'):
+   importStatus==='conflict'||importStatus==='changed'?text('Карта уже занята или серия изменилась. Обновите список карт и проверьте протокол.','The map slot is taken or the series changed. Refresh the map list and check the report.'):
+   text('Импорт не подтверждён. Проверьте Match ID или используйте ручной протокол.','Import could not be verified. Check the Match ID or use the manual report.')}</p>}
   {phase!=='closed'&&<p className="text-sm text-white/70">{text('Если импорт недоступен, отправьте счёт и доказательства в протоколе ниже или обратитесь к судье.','If import is unavailable, submit the score and evidence in the report below or contact the referee.')}</p>}
  </div>;
 }
