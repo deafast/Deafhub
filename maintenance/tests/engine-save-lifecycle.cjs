@@ -21,6 +21,22 @@ async function mount(t,{ru=true,game='cs2',fetch,onSaved=async()=>{},unlaunched=
  const event=kind=>({preventDefault(){},currentTarget:kind==='schedule'?{scheduledAt:'2026-11-01T18:30',reason:'Checked schedule'}:{a:'0',b:'1',reason:'Checked result'}});
  return {view,submit,event,change};
 }
+for(const ru of [true,false])test(`engine names each FC player in goals and penalty labels RU=${ru}`,async t=>{
+ const writes=[];
+ const {view}=await mount(t,{ru,game:'fc',fetch:async(options,current)=>{
+  if(options.method==='POST')writes.push(JSON.parse(options.body));
+  return Response.json(current);
+ }});
+ const scoreLabels=view.root.findAllByType('label').filter(label=>
+  label.findAllByType('input').some(input=>['a','b','penalties_a','penalties_b'].includes(input.props.name)));
+ assert.equal(scoreLabels.length,4);
+ for(const [index,field] of ['a','b','penalties_a','penalties_b'].entries()){
+  const label=scoreLabels.find(item=>item.findByType('input').props.name===field);
+  const metric=index<2?(ru?'Голы':'Goals'):(ru?'Пенальти':'Penalties');
+  assert.equal(label.children.filter(child=>typeof child==='string').join(''),`${metric} · PRIVATE ENTRY ${entries[index%2]}`);
+ }
+ assert.equal(writes.length,0);
+});
 for(const ru of [true,false])for(const game of ['dota2','cs2'])test(`engine serializes result/schedule actions and retries after failure ${game} RU=${ru}`,async t=>{
  const posts=[];let finish,saved=0;
  const f=await mount(t,{ru,game,onSaved:async()=>{saved++;},fetch:async(options,current)=>{
