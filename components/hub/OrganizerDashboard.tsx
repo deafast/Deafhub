@@ -91,7 +91,9 @@ export default function OrganizerDashboard({ru,nickname,owner,games,canManage,ga
    </div>
    {view==='overview'&&<div className={styles.disciplines}>
     {availableGames.map(({id:gameId,name})=><button type="button" key={gameId} className={owner?styles.panorama:undefined} aria-label={owner?text(`Турниры ${name}`,`${name} tournaments`):undefined} aria-pressed={game===gameId} data-game={gameId} onClick={()=>{setGame(gameId);setView('tournaments');}}>
-     {owner?<img className={styles.fullBrand} src={`/branding/owner-game-tiles/${brands[gameId].logo}`} alt=""/>:<>
+     {owner?<>{gameId==='dota2'&&<span className={styles.infernalFace} aria-hidden="true"/>}
+      <img className={styles.fullBrand} src={`/branding/owner-game-tiles/${brands[gameId].logo}`} alt=""/>
+     </>:<>
       <span className={styles.brand}><img src={brands[gameId].image} alt="" width="34" height="34"/></span>
       <span><strong>{name}</strong><small>{brands[gameId].mode[ru?0:1]}</small></span>
      </>}<ChevronRight aria-hidden="true"/>

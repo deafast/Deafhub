@@ -97,10 +97,38 @@
 }
 .disciplines>.panorama[data-game=dota2] {
  --accent:#dc644a;
- --art:linear-gradient(90deg,#090304 0%,#200000 45%,#43100af5 calc(100% - 112px),#85220e00 calc(100% - 92px)),url('/branding/owner-game-tiles/dota2-infernal-reference.webp');
- --crop:center,right 58%;
- --size:100% 100%,112px auto;
  --logo-left:21px;
+}
+.infernalFace {display:none}
+@media(width > 520px) {
+ .disciplines>.panorama[data-game=dota2] {
+  --infernal-art:url('/branding/owner-game-tiles/dota2-infernal-reference.webp');
+  background-color:#350a03;
+ }
+ .panorama[data-game=dota2]::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-3;
+  background:var(--infernal-art) left 45%/340% auto no-repeat;
+  filter:brightness(.58) saturate(1.05);
+  transform:scale(1.02);
+  pointer-events:none;
+ }
+ .panorama[data-game=dota2] .infernalFace {
+  display:block;
+  position:absolute;
+  inset:0 0 0 auto;
+  width:46%;
+  z-index:-2;
+  background:var(--infernal-art) right center/cover no-repeat;
+  mask-image:linear-gradient(90deg,transparent 0%,#000 36%);
+  pointer-events:none;
+ }
+ .disciplines>.panorama[data-game=dota2]::after {
+  z-index:-1;
+  background:linear-gradient(90deg,#200000e6 0%,#260400de 23%,#200300c4 43%,#3b0a065e 57%,transparent 76%);
+ }
 }
 .disciplines>.panorama[data-game=cs2] {
  --accent:#f0a641;
