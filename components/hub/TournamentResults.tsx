@@ -7,9 +7,14 @@ type Data={rules:{require_confirmation:boolean}|null;referees:{user_id:string}[]
 const field='mt-2 block w-full rounded-xl border border-white/15 bg-[#0A0F14] p-3 text-white';
 const button='min-h-11 rounded-xl border border-white/15 px-4 py-3 text-[#22D3EE] disabled:opacity-40';
 type PendingSync = 'saved' | 'unknown' | null;
-export default function TournamentResults({id,owner,ru,locked,name,players}:{id:string;owner:boolean;ru:boolean;locked:boolean;name:(id:string)=>string;players:{user_id:string;nickname:string;entry_id:string}[]}){
+export default function TournamentResults({id,owner,ru,locked,name,players,showDisputeQueue=false}:{id:string;owner:boolean;ru:boolean;locked:boolean;name:(id:string)=>string;players:{user_id:string;nickname:string;entry_id:string}[];showDisputeQueue?:boolean}){
  const [data,setData]=useState<Data|null>(null),[state,setState]=useState<State|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(false);
  const request=useRef<AbortController|null>(null);
+ const [queueOpen,setQueueOpen]=useState(false);
+ const [selectedReport,setSelectedReport]=useState<string|null>(null);
+ const detailRef=useRef<HTMLElement>(null);
+ const queueRef=useRef<HTMLDivElement>(null);
+ const previousSelection=useRef<string|null>(null);
  const lifecycle=useRef(0),working=useRef(false);
  const pending=useRef<PendingSync>(null);
  const [pendingSync,setPendingSync]=useState<PendingSync>(null);
@@ -141,19 +146,82 @@ export default function TournamentResults({id,owner,ru,locked,name,players}:{id:
   const penalties=state?.game==='fc'&&pa!==''&&pb!==''?{a:Number(pa),b:Number(pb)}:undefined;
   void save({action:'submit',match_id:match,entry_id:entry,result:{kind:'played',a:Number(f.get('a')),b:Number(f.get('b')),...(penalties?{penalties}:{})},evidence:f.get('evidence')});
  }
- return <section className="space-y-4 rounded-2xl border border-white/10 p-4"><h4 className="font-bold">{text('Протоколы матчей и подтверждения','Match reports and confirmations')}</h4>
+ const disputesOnly=owner&&showDisputeQueue&&queueOpen;
+ const matches=state?.matches.filter(match=>match.a&&match.b&&['ready','finished'].includes(match.status))??[];
+ const currentReports=new Map(data?.reports.filter(report=>report.is_current).map(report=>[report.match_id,report]));
+ const disputedReports=new Set(data?.confirmations.filter(vote=>!vote.accepted).map(vote=>vote.report_id));
+ const disputes=disputesOnly?matches.flatMap(match=>{
+  const report=currentReports.get(match.id);
+  return report&&!report.decided_by&&disputedReports.has(report.id)?[{match,report}]:[];
+ }):[];
+ const selectedDispute=disputes.find(({report})=>report.id===selectedReport);
+ const activeSelection=selectedDispute?.report.id??null;
+ useEffect(()=>{
+  if(activeSelection)detailRef.current?.focus();
+  else if(previousSelection.current)queueRef.current?.focus();
+  previousSelection.current=activeSelection;
+  if(selectedReport&&!activeSelection)setSelectedReport(null);
+ },[activeSelection,selectedReport]);
+
+ function decisionForm(matchId:string,reportId:string){
+  return <form className="space-y-3" onSubmit={event=>{
+   event.preventDefault();
+   void save({action:'decide',match_id:matchId,report_id:reportId,reason:new FormData(event.currentTarget).get('reason')});
+  }}>
+   <label>{text('Обоснование принятия этого протокола','Reason for accepting this report')}
+    <textarea name="reason" className={field} minLength={3} maxLength={2000} required/>
+   </label>
+   <button disabled={mutationsDisabled} className={button}>{text('Принять протокол решением судьи','Accept report as referee')}</button>
+  </form>;
+ }
+
+ function reportDetails(report:Report,votes:Vote[]){
+  return <>
+   <p>{text('Предложенный счёт','Reported score')}: {report.result.a} : {report.result.b}{report.result.penalties?` (${text('пенальти','penalties')} ${report.result.penalties.a}:${report.result.penalties.b})`:''}</p>
+   <p className="whitespace-pre-wrap break-words text-sm">{report.evidence}</p>
+   {votes.map(vote=><p key={vote.entry_id} className="break-words text-sm">{name(vote.entry_id)}: {vote.accepted?text('подтверждено','confirmed'):text('возражение','disputed')}{vote.reason?` — ${vote.reason}`:''}</p>)}
+  </>;
+ }
+
+ return <section className="min-w-0 space-y-4 rounded-2xl border border-white/10 p-4"><h4 className="font-bold">{disputesOnly?text('Открытые споры','Open disputes'):text('Протоколы матчей и подтверждения','Match reports and confirmations')}</h4>
+ {owner&&showDisputeQueue?<button type="button" className={button} disabled={busy||pendingSync!==null} onClick={()=>setQueueOpen(!queueOpen)}>{disputesOnly?text('Все протоколы','All reports'):text('Открытые споры','Open disputes')}</button>:null}
+ {!disputesOnly&&<>
  <p className="text-sm text-white/70">{text('Капитан отправляет счёт, соперник подтверждает его или оставляет возражение. Протоколы и доказательства доступны участникам матча, организатору и назначенным судьям.','The captain reports the score; the opponent confirms or disputes it. Reports and evidence are visible to match participants, the organizer and assigned referees.')}</p>
+ </>}
  {error?<p role="alert" className="text-red-300">{errorText[error]||text('Не удалось сохранить или загрузить протокол. Обновите данные и проверьте права доступа.','Could not save or load the report. Refresh and check permissions.')}</p>:null}{notice?<p role="status">{text('Сохранено. Результат в сетке публикует организатор.','Saved. The organizer publishes the result to the bracket.')}</p>:null}
  {pendingSync&&<p role="status">{pendingSync==='saved'
   ?text('Сохранено, но протоколы ещё не обновились. Повторите обновление.','Saved, but reports could not be refreshed yet. Retry the refresh.')
   :text('Не удалось подтвердить сохранение. Обновите протоколы и проверьте результат перед повторной отправкой.','Saving could not be confirmed. Refresh the reports and check the result before submitting again.')}</p>}
  <button type="button" disabled={busy} className={button} onClick={()=>void refreshReports()}>{pendingSync?text('Повторить обновление','Retry refresh'):text('Обновить протоколы','Refresh reports')}</button>
- {data?<><p>{data.rules?.require_confirmation?text('Для публикации через сетку нужны два подтверждения либо решение судьи. Ручная запись результатов недоступна.','Publication through the bracket requires both confirmations or a referee decision. Legacy manual result entry is unavailable.'):text('Обязательное подтверждение капитанами не включено.','Mandatory captain confirmation is not enabled.')}</p>
+ {disputesOnly&&!data&&busy?<p role="status">{text('Загружаем споры…','Loading disputes…')}</p>:null}
+ {disputesOnly&&data&&state?<div className="grid min-w-0 gap-4 lg:grid-cols-2">
+  <div ref={queueRef} tabIndex={-1} className={selectedDispute?'hidden min-w-0 lg:block':'min-w-0'}>
+   {disputes.length?<ul className="space-y-2">
+    {disputes.map(({match,report})=><li key={report.id}>
+     <button type="button" aria-pressed={report.id===activeSelection} className={`${button} w-full break-words text-left focus-visible:outline-2 focus-visible:outline-[#22D3EE]`} onClick={()=>setSelectedReport(report.id)}>
+      <span className="block">{match.id} · {name(match.a!)} — {name(match.b!)}</span>
+      <span className="block text-sm text-white/80">{text('Ждёт решения','Awaiting decision')}</span>
+     </button>
+    </li>)}
+   </ul>:!busy&&!error&&!pendingSync?<p role="status">{text('Открытых споров нет.','There are no open disputes.')}</p>:null}
+  </div>
+  {selectedDispute?(()=>{
+   const {match,report}=selectedDispute;
+   const participant=players.some(player=>player.user_id===data.userId&&[match.a,match.b].includes(player.entry_id));
+   return <article ref={detailRef} tabIndex={-1} className="min-w-0 space-y-3 break-words focus-visible:outline-2 focus-visible:outline-[#22D3EE]">
+    <button type="button" className={button} onClick={()=>setSelectedReport(null)}>{text('К списку споров','Back to disputes')}</button>
+    <h5 className="font-bold">{match.id} · {name(match.a!)} — {name(match.b!)}</h5>
+    {reportDetails(report,data.confirmations.filter(vote=>vote.report_id===report.id))}
+    {participant?<p>{errorText['A participant cannot adjudicate their match']}</p>:decisionForm(match.id,report.id)}
+   </article>;
+  })():null}
+ </div>:disputesOnly&&data&&!busy&&!error?<p role="status">{text('Споры появятся после запуска сетки.','Disputes become available after bracket launch.')}</p>:null}
+ {data&&!disputesOnly?<><p>{data.rules?.require_confirmation?text('Для публикации через сетку нужны два подтверждения либо решение судьи. Ручная запись результатов недоступна.','Publication through the bracket requires both confirmations or a referee decision. Legacy manual result entry is unavailable.'):text('Обязательное подтверждение капитанами не включено.','Mandatory captain confirmation is not enabled.')}</p>
  {owner&&!locked?<label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={data.rules?.require_confirmation??false} disabled={mutationsDisabled} onChange={e=>void save({action:'configure',required:e.target.checked})}/>{text('Требовать подтверждение результатов капитанами','Require captain confirmation')}</label>:null}
  {owner?<form className="space-y-3" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void save({action:'assign_referee',user_id:f.get('user_id'),enabled:f.get('enabled')==='yes'});}}><label>{text('Судья турнира · зарегистрированный участник','Tournament referee · registered participant')}<select name="user_id" className={field} required><option value="">{text('Выберите участника','Select a participant')}</option>{[...new Map(players.map(p=>[p.user_id,p])).values()].map(p=><option key={p.user_id} value={p.user_id}>{p.nickname}{data.referees.some(r=>r.user_id===p.user_id)?text(' · судья',' · referee'):''}</option>)}</select></label><select name="enabled" aria-label={text('Действие с ролью судьи','Referee role action')} className={field}><option value="yes">{text('Назначить','Assign')}</option><option value="no">{text('Снять роль','Remove role')}</option></select><p className="text-sm text-white/70">{text('Судья не может рассматривать собственный матч. Роль не даёт доступ к настройкам, составам и наградам.','Referees cannot adjudicate their own matches. This role does not grant access to settings, rosters or awards.')}</p><button disabled={mutationsDisabled} className={button}>{text('Сохранить роль','Save role')}</button></form>:null}
- {state?state.matches.filter(m=>m.a&&m.b&&['ready','finished'].includes(m.status)).map(m=>{const entry=data.captainEntries.find(e=>e===m.a||e===m.b),report=data.reports.find(r=>r.match_id===m.id&&r.is_current),votes=data.confirmations.filter(c=>c.report_id===report?.id),participant=players.some(p=>p.user_id===data.userId&&[m.a,m.b].includes(p.entry_id)),judge=!participant&&(owner||data.referees.some(r=>r.user_id===data.userId));return entry||report||judge?<article key={m.id} className="space-y-3 border-t border-white/10 pt-4"><h5 className="font-bold">{m.id} · {name(m.a!)} — {name(m.b!)}</h5>{report?<><p>{text('Предложенный счёт','Reported score')}: {report.result.a} : {report.result.b}{report.result.penalties?` (${text('пенальти','penalties')} ${report.result.penalties.a}:${report.result.penalties.b})`:''}</p><p className="whitespace-pre-wrap break-words text-sm">{report.evidence}</p>{votes.map(v=><p key={v.entry_id} className="break-words text-sm">{name(v.entry_id)}: {v.accepted?text('подтверждено','confirmed'):text('возражение','disputed')}{v.reason?` — ${v.reason}`:''}</p>)}{report.decided_by?<p className="break-words text-sm">{text('Решение судьи','Referee decision')}: {report.decision_reason}</p>:null}
+ {state?state.matches.filter(m=>m.a&&m.b&&['ready','finished'].includes(m.status)).map(m=>{const entry=data.captainEntries.find(e=>e===m.a||e===m.b),report=data.reports.find(r=>r.match_id===m.id&&r.is_current),votes=data.confirmations.filter(c=>c.report_id===report?.id),participant=players.some(p=>p.user_id===data.userId&&[m.a,m.b].includes(p.entry_id)),judge=!participant&&(owner||data.referees.some(r=>r.user_id===data.userId));return entry||report||judge?<article key={m.id} className="space-y-3 border-t border-white/10 pt-4"><h5 className="font-bold">{m.id} · {name(m.a!)} — {name(m.b!)}</h5>{report?<>{reportDetails(report,votes)}{report.decided_by?<p className="break-words text-sm">{text('Решение судьи','Referee decision')}: {report.decision_reason}</p>:null}
  {entry?<form className="space-y-3" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void save({action:'confirm',match_id:m.id,entry_id:entry,report_id:report.id,accepted:f.get('accepted')==='yes',reason:f.get('reason')});}}><label>{text('Подтверждение протокола','Report confirmation')}<select name="accepted" className={field}><option value="yes">{text('Подтверждаю счёт','Confirm score')}</option><option value="no">{text('Оспариваю счёт','Dispute score')}</option></select></label><label>{text('Комментарий / основание возражения','Comment / reason for dispute')}<textarea name="reason" className={field} maxLength={2000}/></label><button disabled={mutationsDisabled} className={button}>{text('Сохранить решение капитана','Save captain response')}</button></form>:null}
- {judge?<form className="space-y-3" onSubmit={e=>{e.preventDefault();void save({action:'decide',match_id:m.id,report_id:report.id,reason:new FormData(e.currentTarget).get('reason')});}}><label>{text('Обоснование принятия этого протокола','Reason for accepting this report')}<textarea name="reason" className={field} minLength={3} maxLength={2000} required/></label><button disabled={mutationsDisabled} className={button}>{text('Принять протокол решением судьи','Accept report as referee')}</button></form>:null}</>:null}
+ {judge?decisionForm(m.id,report.id):null}</>:null}
  {entry?<form className="space-y-3" onSubmit={e=>submit(e,m.id,entry)}><p className="text-sm text-white/70">{state.game==='fc'?text('Голы матча; пенальти указываются отдельно при необходимости.','Match goals; enter shootout scores separately if needed.'):text('Количество побед в серии.','Number of wins in the series.')}</p><div className="grid grid-cols-2 gap-3"><label>{name(m.a!)}<input type="number" name="a" className={field} min={0} max={1000} step={1} required/></label><label>{name(m.b!)}<input type="number" name="b" className={field} min={0} max={1000} step={1} required/></label>{state.game==='fc'?<><label>{text('Пенальти · первая сторона','Shootout · first side')}<input name="pa" type="number" min={0} max={1000} step={1} className={field}/></label><label>{text('Пенальти · вторая сторона','Shootout · second side')}<input name="pb" type="number" min={0} max={1000} step={1} className={field}/></label></>:null}</div><label>{text('Доказательства: описание, ссылка на запись или скриншот','Evidence: description, recording or screenshot link')}<textarea name="evidence" className={field} maxLength={2000}/></label><p className="text-sm text-white/70">{text('Новый счёт отменяет прежние подтверждения. Он не меняет сетку автоматически.','A new report requires fresh confirmations. It does not update the bracket automatically.')}</p><button disabled={mutationsDisabled} className={button}>{text('Отправить протокол','Submit report')}</button></form>:null}</article>:null;}):<p>{text('Протоколы появятся после запуска сетки.','Reports become available after bracket launch.')}</p>}</>:null}
  </section>;
 }
