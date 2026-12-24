@@ -82,10 +82,10 @@ export default function PlayerDashboard({profile,googleConnected,steamId,games:l
  </>;
  return <section className={styles.profile} data-player-profile="">
  <div className={styles.inner}>
- <nav className={active==='overview'?styles.overviewTabs:undefined} aria-label={t('Профиль','Profile')}>
+ {!(active==='organization'&&canManage)&&<nav className={active==='overview'?styles.overviewTabs:undefined} aria-label={t('Профиль','Profile')}>
  {(['overview','history'] as const).map(key=><button key={key} aria-current={active===key?'page':undefined} onClick={()=>setActive(key)}>{key==='overview'?t('Обзор','Overview'):t('История матчей','Match history')}</button>)}
- </nav>
- {active==='history'?<MatchHistory/>:active==='organization'&&canManage?<HubPanel section="tournaments" own/>:<div className={styles.grid}>
+ </nav>}
+ {active==='history'?<MatchHistory/>:active==='organization'&&canManage?<HubPanel section="tournaments" own organizerView={{nickname:profile.nickname,onBack:()=>setActive('overview')}}/>:<div className={styles.grid}>
  <section className={styles.identity}>
  <div className={styles.mobileWallet}>{walletControl}</div>
  <div className={styles.avatar} aria-hidden="true">{Array.from(profile.nickname||'?')[0]}</div>

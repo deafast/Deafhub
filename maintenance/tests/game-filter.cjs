@@ -25,11 +25,13 @@ for(const ru of [true,false])test(`game controls are accessible, all games suppo
 });
 const Renderer=require('react-test-renderer');global.IS_REACT_ACT_ENVIRONMENT=true;
 const none={default:()=>null};
+const OrganizerDashboard=load('components/hub/OrganizerDashboard.tsx',{'@/lib/tournament-filters':filters});
 function panel(ru,engine=none,teams=none,globals={}){return load('components/hub/HubPanel.tsx',{
  'next/link':{default:props=>React.createElement('a',props)},'./DotaDuelBanner':none,'./ProfileHonors':none,'./TournamentOverview':none,'./TournamentEngine':engine,'./TeamsDirectory':teams,'./FcRegistrationForm':none,'./SeasonRankingStatus':none,
  './MatchNotices':{default:()=>null},'./DotaCupTile':none,'./LiveMatches':load('components/hub/LiveMatches.tsx',{'next/link':{default:props=>React.createElement('a',props)}}),
  './TournamentOperations':{default:props=>React.createElement('button',{onClick:()=>void props.onSaved()},'QA refresh'),ProfileAwards:()=>null},
  './GameFilter':{default:GameFilter,useGameFilter:()=>React.useState('all')},'@/lib/tournament-filters':filters,
+ './OrganizerDashboard':OrganizerDashboard,'./PrivateTournamentDrafts':none,
  '@/lib/tournament/fc-levels':{fcLevelLabel:value=>value},'@/lib/hub-history':load('lib/hub-history.ts'),
  '@/store/useLanguageStore':{useLanguageStore:selector=>selector({language:(typeof ru==='function'?ru():ru)?'ru':'en'})},
  },globals).default;}
@@ -37,6 +39,29 @@ function hubFixture(){return {userId:'me',organizer:true,engineIds:[],engines:[]
  teams:[{id:'team',name:'PRIVATE REGISTERED TEAM',game:'cs2',captain_id:'me'}],members:[{team_id:'team',user_id:'me',nickname:'PRIVATE PLAYER'}],
  entries:[{id:'entry',team_id:'team',tournament_id:'event',status:'pending'}],
  tournaments:[{id:'event',game:'cs2',title:'PRIVATE TOURNAMENT',organizer_id:'me',starts_at:'2027-01-01T12:00:00Z',status:'open',rules:'Published tournament regulation',rules_version:'rules',roster_size:5}]};}
+
+test('organizer workspace opens own tournament tools and leaves ordinary players outside',async t=>{
+ const original=global.fetch;
+ let view;
+ t.after(async()=>{global.fetch=original;await Renderer.act(async()=>view?.unmount());});
+ const fixture=hubFixture();
+ fixture.tournaments.push({...fixture.tournaments[0],id:'foreign',organizer_id:'other',title:'OTHER ORGANIZER EVENT'});
+ global.fetch=async()=>Response.json(fixture);
+ const Component=panel(true);
+ const props={section:'tournaments',own:true,organizerView:{nickname:'QA',onBack(){}}};
+ await Renderer.act(async()=>{view=Renderer.create(React.createElement(Component,props));});
+ const get=label=>view.root.findAllByType('button').find(button=>button.props.children===label);
+ assert.match(JSON.stringify(view.toJSON()),/Кабинет организатора/);
+ assert.doesNotMatch(JSON.stringify(view.toJSON()),/OTHER ORGANIZER EVENT|Организаторы и права/);
+ assert.ok(view.root.findAllByType('button').some(button=>button.props.disabled));
+ await Renderer.act(async()=>get('PRIVATE TOURNAMENT').props.onClick());
+ assert.equal(view.root.findAllByProps({'data-organizer-tool':'rules'}).length,1);
+ assert.equal(view.root.findAllByProps({'data-organizer-tool':'bracket'}).length,1);
+ fixture.organizer=false;
+ await Renderer.act(async()=>{view.unmount();view=Renderer.create(React.createElement(Component,props));});
+ assert.doesNotMatch(JSON.stringify(view.toJSON()),/Кабинет организатора|PRIVATE TOURNAMENT/);
+ assert.match(JSON.stringify(view.toJSON()),/Доступ организатора недоступен/);
+});
 
 test('ported Live refresh preserves the last result, pauses while hidden and recovers',async t=>{
  const original=global.fetch;
