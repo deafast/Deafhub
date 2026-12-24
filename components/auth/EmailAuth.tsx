@@ -11,6 +11,7 @@ import EmailConfirmationPending from './EmailConfirmationPending';
 import {confirmationCallback,startConfirmationCooldown} from '@/lib/auth/email-confirmation';
 
 type Mode = 'login' | 'signup' | 'forgot' | 'reset';
+type ResetCheck = 'checking' | 'ready' | 'missing' | 'unavailable';
 
 const emailErrors = {
     mismatch: ['Пароли не совпадают.', 'Passwords do not match.'],
@@ -46,7 +47,9 @@ export default function EmailAuth({ reset = false, disabled = false, onPendingCh
     const [message, setMessage] = useState<keyof typeof emailNotices | ''>('');
     const [awaitingEmail,setAwaitingEmail]=useState('');
     const [confirmationDeadline,setConfirmationDeadline]=useState(0);
-    const [canReset, setCanReset] = useState(false);
+    const [resetCheck, setResetCheck] = useState<ResetCheck>('checking');
+    const [resetCheckAttempt, setResetCheckAttempt] = useState(0);
+    const canReset = resetCheck === 'ready';
     const [resetDone, setResetDone] = useState(false);
     const mounted = useRef(false);
     const locked = disabled || pending;
@@ -56,12 +59,22 @@ export default function EmailAuth({ reset = false, disabled = false, onPendingCh
     useEffect(() => {
         if (!reset) return;
         let active = true;
-        const client = createClient();
-        if (client) void client.auth.getUser().then(({ data, error }) => {
-            if (active) setCanReset(!error && Boolean(data.user));
-        }).catch(() => {});
+        async function checkSession() {
+            try {
+                const client = createClient();
+                if (!client) throw new Error('Unavailable');
+                const { data, error } = await client.auth.getUser();
+                if (!active) return;
+                if (!error) setResetCheck(data.user ? 'ready' : 'missing');
+                else if (error.name === 'AuthSessionMissingError' || error.status === 401 || error.status === 403 || error.code === 'session_not_found') setResetCheck('missing');
+                else setResetCheck('unavailable');
+            } catch {
+                if (active) setResetCheck('unavailable');
+            }
+        }
+        void checkSession();
         return () => { active = false; };
-    }, [reset]);
+    }, [reset, resetCheckAttempt]);
 
     function changeMode(next: Mode) {
         setMode(next);
@@ -155,8 +168,13 @@ export default function EmailAuth({ reset = false, disabled = false, onPendingCh
         {mode === 'forgot' ? <p className="text-sm leading-6 text-white/60">{ru ? 'Укажите почту аккаунта DeafHub. Отправим ссылку для создания нового пароля.' : 'Enter your DeafHub account email. We will send a password reset link.'}</p> : null}
         {(mode === 'signup' || mode === 'forgot') ? <p className="text-xs leading-5 text-white/45">{ru ? 'Тестовая версия: отправка писем доступна только разрешённым адресам.' : 'Preview: emails can only be sent to approved addresses.'}</p> : null}
         {mode === 'signup' ? <p className="text-sm text-white/60">{ru ? 'Создайте аккаунт DeafHub по электронной почте.' : 'Create your DeafHub account with email.'}</p> : null}
-        {reset && !canReset && !resetDone ? <p role="status" className="text-sm leading-6 text-white/60">{ru ? 'Для смены пароля откройте действующую ссылку из письма в браузере, где запросили восстановление.' : 'To reset your password, open a valid email link in the browser where you requested it.'}</p> : null}
-        {!resetDone ? <form onSubmit={submit} className="grid gap-4" aria-label={label}>
+        {reset && !resetDone && resetCheck === 'checking' ? <p role="status" className="text-sm leading-6 text-white/60">{ru ? 'Проверяем ссылку для восстановления…' : 'Checking your reset link…'}</p> : null}
+        {reset && !resetDone && resetCheck === 'missing' ? <p role="status" className="text-sm leading-6 text-white/60">{ru ? 'Для смены пароля откройте действующую ссылку из письма в браузере, где запросили восстановление.' : 'To reset your password, open a valid email link in the browser where you requested it.'}</p> : null}
+        {reset && !resetDone && resetCheck === 'unavailable' ? <div className="grid gap-2">
+            <p role="alert" className="text-sm leading-6 text-red-300">{ru ? 'Не удалось проверить ссылку. Попробуйте ещё раз.' : 'Could not check the reset link. Try again.'}</p>
+            <Button type="button" onClick={() => { setResetCheck('checking'); setResetCheckAttempt(attempt => attempt + 1); }}>{ru ? 'Повторить проверку' : 'Retry check'}</Button>
+        </div> : null}
+        {!resetDone && (!reset || canReset) ? <form onSubmit={submit} className="grid gap-4" aria-label={label}>
             {mode !== 'reset' ? <div className="grid gap-2">
                 <label htmlFor={`${id}-email`} className="text-sm text-white/75">{ru ? 'Электронная почта' : 'Email'}</label>
                 <div className="relative"><Mail aria-hidden="true" className="pointer-events-none absolute left-3.5 top-3.5 size-4 text-white/40" /><Input id={`${id}-email`} name="email" type="email" autoComplete="email" required maxLength={254} placeholder="name@example.com" value={email} onChange={e => setEmail(e.target.value)} disabled={locked} className="h-11 rounded-[10px] bg-transparent pl-10" /></div>

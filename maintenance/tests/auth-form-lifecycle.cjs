@@ -2,6 +2,32 @@ const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),test=
 const React=require('react'),{create,act}=require('react-test-renderer');global.IS_REACT_ACT_ENVIRONMENT=true;
 function load(file,imports,extra={}){const scope={exports:{},AbortController,Event,...extra,require:name=>imports[name]??require(name)};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,scope);return scope.exports.default;}
 const ui={Button:props=>React.createElement('button',props),Input:props=>React.createElement('input',props)};
+for(const ru of [true,false])test(`password recovery distinguishes pending and failed session checks and can retry RU=${ru}`,async()=>{
+ let finishCheck;
+ let reads=0;
+ let writes=0;
+ const getUser=()=>{reads++;return new Promise(resolve=>{finishCheck=resolve;});};
+ const Component=load('components/auth/EmailAuth.tsx',{
+  'next/navigation':{useRouter:()=>({})},'lucide-react':{Eye:()=>null,EyeOff:()=>null,Mail:()=>null,LockKeyhole:()=>null},
+  '@/lib/supabase/client':{createClient:()=>({auth:{getUser,updateUser:async()=>{writes++;}}})},
+  '@/store/useLanguageStore':{useLanguageStore:select=>select({language:ru?'ru':'en'})},'@/components/ui/input':ui,'@/components/ui/button':ui,
+  './EmailConfirmationPending':{__esModule:true,default:()=>null},'@/lib/auth/email-confirmation':{},
+ });
+ let view;
+ try{
+  await act(async()=>{view=create(React.createElement(Component,{reset:true}));});
+  const output=()=>JSON.stringify(view.toJSON());
+  assert.match(output(),ru?/Проверяем ссылку/:/Checking your reset link/);
+  assert.equal(view.root.findAllByType('form').length,0);
+  await act(async()=>finishCheck({data:{user:null},error:{status:503}}));
+  assert.match(output(),ru?/Не удалось проверить/:/Could not check/);
+  await act(async()=>view.root.findByType('button').props.onClick());
+  await act(async()=>finishCheck({data:{user:{id:'fixture'}},error:null}));
+  assert.equal(reads,2);
+  assert.equal(view.root.findAllByType('form').length,1);
+  assert.equal(writes,0);
+ } finally {await act(async()=>view?.unmount());}
+});
 for(const ru of [true,false])for(const mode of ['login','signup'])for(const unmount of [true,false])test(`email ${mode} completion respects mounted=${!unmount} RU=${ru}`,async()=>{
  let finish;const routes=[],events=[],router={replace:path=>routes.push(path),refresh(){}};
  const send=()=>new Promise(resolve=>{finish=resolve;});
