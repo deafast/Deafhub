@@ -8,9 +8,9 @@ import styles from './OrganizerDashboard.module.css';
 import OrganizerRights from './OrganizerRights';
 
 const brands = {
- dota2: { image: '/branding/game-logos/dota2-steam-icon.jpg', mode: ['Турниры', 'Tournaments'] },
- cs2: { image: '/branding/game-logos/cs2-cabinet.png', mode: ['Турниры и черновики', 'Tournaments and drafts'] },
- fc: { image: '/branding/game-logos/ea-sports-fc-cabinet.png', mode: ['1×1 · Турниры и черновики', '1×1 · Tournaments and drafts'] },
+ dota2: { image: '/branding/game-logos/dota2-steam-icon.jpg', mode: ['Турниры', 'Tournaments'], logo: 'dota2-logo.webp' },
+ cs2: { image: '/branding/game-logos/cs2-cabinet.png', mode: ['Турниры и черновики', 'Tournaments and drafts'], logo: 'cs2-logo.webp' },
+ fc: { image: '/branding/game-logos/ea-sports-fc-cabinet.png', mode: ['1×1 · Турниры и черновики', '1×1 · Tournaments and drafts'], logo: 'fc27-logo.webp' },
 };
 
 type Props = {
@@ -90,8 +90,8 @@ export default function OrganizerDashboard({ru,nickname,owner,games,canManage,ga
     {!showRights&&<button type="button" className={styles.primary} onClick={openCreation}><Plus aria-hidden="true"/>{text('Создать турнир','Create tournament')}</button>}
    </div>
    {view==='overview'&&<div className={styles.disciplines}>
-    {availableGames.map(({id:gameId,name})=><button type="button" key={gameId} className={owner?styles.atmosphere:undefined} aria-label={owner?text(`Турниры ${name}`,`${name} tournaments`):undefined} aria-pressed={game===gameId} data-game={gameId} onClick={()=>{setGame(gameId);setView('tournaments');}}>
-     {owner?<span className={styles.fullBrand} aria-hidden="true"/>:<>
+    {availableGames.map(({id:gameId,name})=><button type="button" key={gameId} className={owner?styles.panorama:undefined} aria-label={owner?text(`Турниры ${name}`,`${name} tournaments`):undefined} aria-pressed={game===gameId} data-game={gameId} onClick={()=>{setGame(gameId);setView('tournaments');}}>
+     {owner?<img className={styles.fullBrand} src={`/branding/owner-game-tiles/${brands[gameId].logo}`} alt=""/>:<>
       <span className={styles.brand}><img src={brands[gameId].image} alt="" width="34" height="34"/></span>
       <span><strong>{name}</strong><small>{brands[gameId].mode[ru?0:1]}</small></span>
      </>}<ChevronRight aria-hidden="true"/>
