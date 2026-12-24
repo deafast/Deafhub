@@ -70,3 +70,55 @@
  .table th,.table td{font-size:12px;padding:4px}
  .empty{min-height:95px}
 }
+
+.disciplines>.atmosphere {
+ position:relative;
+ display:grid;
+ place-items:center;
+ height:94px;
+ min-height:94px;
+ padding:8px;
+ overflow:hidden;
+ border-color:color-mix(in srgb,var(--accent) 42%,transparent);
+ background:#101826 linear-gradient(90deg,#0b1528aa,#0a121ec7,#0b15288a) center/cover no-repeat;
+ background-image:linear-gradient(90deg,#0b1528aa,#0a121ec7,#0b15288a),var(--texture);
+ background-position:center 45%;
+ box-shadow:inset 0 0 16px color-mix(in srgb,var(--accent) 10%,transparent);
+}
+.disciplines>.atmosphere[data-game=dota2] {
+ --accent:#ff6b54;
+ --texture:url('/branding/tournaments/dota2-fire-texture-v1.webp');
+ --wordmark:url('/branding/game-logos/dota2.png');
+}
+.disciplines>.atmosphere[data-game=cs2] {
+ --accent:#efab5c;
+ --texture:url('/branding/tournaments/approved-cs2-fc27/cs2-atmosphere.webp');
+ --wordmark:url('/branding/game-logos/cs2.svg');
+}
+.disciplines>.atmosphere[data-game=fc] {
+ --accent:#6bbcf6;
+ --texture:url('/branding/tournaments/approved-cs2-fc27/fc27-atmosphere.webp');
+}
+.fullBrand {
+ width:62%;
+ height:50px;
+ filter:drop-shadow(0 3px 8px #000b);
+ background:#fff;
+ mask:var(--wordmark) center/contain no-repeat;
+}
+.atmosphere[data-game=dota2] .fullBrand {width:65%;height:44px;background:var(--accent)}
+.atmosphere[data-game=fc] .fullBrand {
+ height:60px;
+ background:url('/branding/game-logos/ea-sports-fc-cabinet.png') center/contain no-repeat;
+ mask:none;
+}
+.disciplines>.atmosphere>svg {
+ position:absolute;
+ inset-inline-end:16px;
+ margin:0;
+}
+.disciplines>.atmosphere:not(:disabled):hover {border-color:var(--accent)}
+@media(max-width:520px) {
+ .disciplines>.atmosphere>svg {display:none}
+ .disciplines>.atmosphere .fullBrand {width:100%;height:48px}
+}

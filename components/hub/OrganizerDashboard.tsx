@@ -90,9 +90,11 @@ export default function OrganizerDashboard({ru,nickname,owner,games,canManage,ga
     {!showRights&&<button type="button" className={styles.primary} onClick={openCreation}><Plus aria-hidden="true"/>{text('Создать турнир','Create tournament')}</button>}
    </div>
    {view==='overview'&&<div className={styles.disciplines}>
-    {availableGames.map(({id:gameId,name})=><button type="button" key={gameId} aria-pressed={game===gameId} data-game={gameId} onClick={()=>{setGame(gameId);setView('tournaments');}}>
-     <span className={styles.brand}><img src={brands[gameId].image} alt="" width="34" height="34"/></span>
-     <span><strong>{name}</strong><small>{brands[gameId].mode[ru?0:1]}</small></span><ChevronRight aria-hidden="true"/>
+    {availableGames.map(({id:gameId,name})=><button type="button" key={gameId} className={owner?styles.atmosphere:undefined} aria-label={owner?text(`Турниры ${name}`,`${name} tournaments`):undefined} aria-pressed={game===gameId} data-game={gameId} onClick={()=>{setGame(gameId);setView('tournaments');}}>
+     {owner?<span className={styles.fullBrand} aria-hidden="true"/>:<>
+      <span className={styles.brand}><img src={brands[gameId].image} alt="" width="34" height="34"/></span>
+      <span><strong>{name}</strong><small>{brands[gameId].mode[ru?0:1]}</small></span>
+     </>}<ChevronRight aria-hidden="true"/>
     </button>)}
    </div>}
    {!showRights&&<details ref={creation} className={styles.card}>
