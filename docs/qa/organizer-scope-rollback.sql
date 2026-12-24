@@ -394,6 +394,35 @@ begin
  return actor;
 end $function$
 $captured$)
+  ,('hub_try_auto_admit', 'bab728c878759a888938fa7588bff7bd', false, $captured$CREATE OR REPLACE FUNCTION public.hub_try_auto_admit(eid uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare t public.hub_tournaments;e public.hub_entries;policy public.hub_participation_policies;review public.hub_eligibility_reviews;uid uuid:=auth.uid();
+begin
+ if uid is null then return false;end if;
+ select * into t from public.hub_tournaments where id=(select tournament_id from public.hub_entries where id=eid) for update;
+ if t.id is null or t.status='finished' or exists(select 1 from public.hub_engines where tournament_id=t.id) or exists(select 1 from public.hub_matches where tournament_id=t.id) then return false;end if;
+ if not exists(select 1 from public.hub_admission_rules where tournament_id=t.id and enabled) or not exists(select 1 from public.hub_organizers where user_id=t.organizer_id) then return false;end if;
+ select * into e from public.hub_entries where id=eid;
+ if e.status<>'pending' or e.rules_version<>t.rules_version then return false;end if;
+ select * into policy from public.hub_participation_policies where tournament_id=t.id;
+ select * into review from public.hub_eligibility_reviews where entry_id=eid;
+ -- An explicit positive human review is required even when personal acceptance is optional.
+ if policy.tournament_id is null or review.approved is distinct from true or review.policy_version is distinct from policy.version or review.actor_id is distinct from t.organizer_id then return false;end if;
+ if (select count(*) from public.hub_entry_players where entry_id=eid)<>t.roster_size then return false;end if;
+ if policy.require_acceptance and exists(
+  select 1 from public.hub_entry_players ep where ep.entry_id=eid and not exists(
+   select 1 from public.hub_entry_attestations a where a.entry_id=eid and a.user_id=ep.user_id and a.policy_version=policy.version and a.accepted
+  )
+ ) then return false;end if;
+ update public.hub_entries set status='approved' where id=eid;
+ insert into public.hub_ops_audit(tournament_id,actor_id,action,entry_id,details) values(t.id,uid,'auto_admit',eid,jsonb_build_object('policy_version',policy.version,'rules_version',t.rules_version,'review_actor',review.actor_id));
+ return true;
+end $function$
+$captured$)
  ) as functions(name, fingerprint, has_crlf, source)
  loop
   definition := replace(captured.source, chr(13) || chr(10), chr(10));

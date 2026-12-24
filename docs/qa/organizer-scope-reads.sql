@@ -2,13 +2,13 @@
 begin;
 
 -- Policies run as the querying role. They may check only its own game scope.
-create function public.hub_organizer_game_permitted(target_game text)
+create function public.hub_can_manage_tournament(organizer uuid, target_game text)
 returns boolean
 language sql stable security definer set search_path = '' as $$
- select hub_organizer_scope.permits_game(auth.uid(), target_game);
+ select hub_organizer_scope.can_manage(auth.uid(), organizer, target_game, false);
 $$;
-revoke all on function public.hub_organizer_game_permitted(text) from public, anon, authenticated, service_role;
-grant execute on function public.hub_organizer_game_permitted(text) to authenticated;
+revoke all on function public.hub_can_manage_tournament(uuid,text) from public, anon, authenticated, service_role;
+grant execute on function public.hub_can_manage_tournament(uuid,text) to authenticated;
 
 do $guard$
 declare
@@ -39,7 +39,7 @@ alter policy reviews_private on public.hub_eligibility_reviews using (
  (EXISTS ( SELECT 1
    FROM (hub_entries e
      JOIN hub_tournaments t ON ((t.id = e.tournament_id)))
-  WHERE ((e.id = hub_eligibility_reviews.entry_id) AND ((t.organizer_id = ( SELECT auth.uid() AS uid) AND public.hub_organizer_game_permitted(t.game)) OR (EXISTS ( SELECT 1
+  WHERE ((e.id = hub_eligibility_reviews.entry_id) AND ((public.hub_can_manage_tournament(t.organizer_id,t.game)) OR (EXISTS ( SELECT 1
            FROM hub_entry_players ep
           WHERE ((ep.entry_id = e.id) AND (ep.user_id = ( SELECT auth.uid() AS uid)))))))))
 );
@@ -47,33 +47,33 @@ alter policy reviews_private on public.hub_eligibility_reviews using (
 alter policy engine_audit_owner on public.hub_engine_audit using (
  (EXISTS ( SELECT 1
    FROM hub_tournaments t
-  WHERE ((t.id = hub_engine_audit.tournament_id) AND (t.organizer_id = ( SELECT auth.uid() AS uid) AND public.hub_organizer_game_permitted(t.game)))))
+  WHERE ((t.id = hub_engine_audit.tournament_id) AND (public.hub_can_manage_tournament(t.organizer_id,t.game)))))
 );
 
 alter policy attestations_private on public.hub_entry_attestations using (
  ((user_id = ( SELECT auth.uid() AS uid)) OR (EXISTS ( SELECT 1
    FROM (hub_entries e
      JOIN hub_tournaments t ON ((t.id = e.tournament_id)))
-  WHERE ((e.id = hub_entry_attestations.entry_id) AND (t.organizer_id = ( SELECT auth.uid() AS uid) AND public.hub_organizer_game_permitted(t.game))))))
+  WHERE ((e.id = hub_entry_attestations.entry_id) AND (public.hub_can_manage_tournament(t.organizer_id,t.game))))))
 );
 
 alter policy ops_audit_owner on public.hub_ops_audit using (
  (EXISTS ( SELECT 1
    FROM hub_tournaments t
-  WHERE ((t.id = hub_ops_audit.tournament_id) AND (t.organizer_id = ( SELECT auth.uid() AS uid) AND public.hub_organizer_game_permitted(t.game)))))
+  WHERE ((t.id = hub_ops_audit.tournament_id) AND (public.hub_can_manage_tournament(t.organizer_id,t.game)))))
 );
 
 alter policy checkin_private on public.hub_player_checkins using (
  ((user_id = ( SELECT auth.uid() AS uid)) OR (EXISTS ( SELECT 1
    FROM (hub_entries e
      JOIN hub_tournaments t ON ((t.id = e.tournament_id)))
-  WHERE ((e.id = hub_player_checkins.entry_id) AND (t.organizer_id = ( SELECT auth.uid() AS uid) AND public.hub_organizer_game_permitted(t.game))))))
+  WHERE ((e.id = hub_player_checkins.entry_id) AND (public.hub_can_manage_tournament(t.organizer_id,t.game))))))
 );
 
 alter policy referee_read on public.hub_referees using (
  ((user_id = ( SELECT auth.uid() AS uid)) OR (EXISTS ( SELECT 1
    FROM hub_tournaments
-  WHERE ((hub_tournaments.id = hub_referees.tournament_id) AND (hub_tournaments.organizer_id = ( SELECT auth.uid() AS uid) AND public.hub_organizer_game_permitted(hub_tournaments.game))))))
+  WHERE ((hub_tournaments.id = hub_referees.tournament_id) AND (public.hub_can_manage_tournament(hub_tournaments.organizer_id,hub_tournaments.game))))))
 );
 
 commit;
