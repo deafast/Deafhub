@@ -81,7 +81,11 @@
  overflow:hidden;
  isolation:isolate;
  border-radius:12px;
- background:#101826 var(--art) var(--crop,center 42%)/var(--size,cover) no-repeat;
+ background-color:#101826;
+ background-image:var(--art);
+ background-repeat:no-repeat;
+ background-position:var(--crop,center 42%);
+ background-size:var(--size,cover);
 }
 .disciplines>.panorama::after {
  content:"";
@@ -93,9 +97,9 @@
 }
 .disciplines>.panorama[data-game=dota2] {
  --accent:#dc644a;
- --art:linear-gradient(90deg,#1b1721 0%,#1b1721f5 34%,#1b172145 52%,#1b172100 74%),url('/branding/owner-game-tiles/dota2-shadow-fiend.webp');
- --crop:right 16%;
- --size:120% auto;
+ --art:linear-gradient(90deg,#32181e 0%,#32181ef0 34%,#5b22273c 52%,#7d242825 100%),url('/branding/owner-game-tiles/dota2-shadow-fiend.webp');
+ --crop:center,right 16%;
+ --size:100% 100%,120% auto;
  --logo-left:21px;
 }
 .disciplines>.panorama[data-game=cs2] {
@@ -106,8 +110,8 @@
 .disciplines>.panorama[data-game=fc] {
  --accent:#5cbded;
  --art:linear-gradient(90deg,#0d1729d8 0%,#0d172988 40%,transparent 80%),url('/branding/owner-game-tiles/fc27-panorama.webp');
- --crop:left 24%;
- --size:125% auto;
+ --crop:center,left 24%;
+ --size:100% 100%,125% auto;
  --logo-left:2px;
  --logo-width:58%;
  --logo-scale:1.22;
@@ -140,9 +144,9 @@
   background-position:center,var(--mobile-crop,center 42%);
   background-size:cover;
  }
- .disciplines>.panorama[data-game=dota2] {--mobile-crop:74% 25%}
+ .disciplines>.panorama[data-game=dota2] {--mobile-crop:center,74% 25%}
  .disciplines>.panorama[data-game=cs2] {--mobile-crop:55% 42%}
- .disciplines>.panorama[data-game=fc] {--mobile-crop:57% 31%}
+ .disciplines>.panorama[data-game=fc] {--mobile-crop:center,57% 31%}
  .disciplines>.panorama>svg {display:none}
  .disciplines>.panorama .fullBrand {
   inset-inline-start:auto;
