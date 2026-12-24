@@ -140,18 +140,19 @@
 .disciplines>.panorama:not(:disabled):hover {border-color:var(--accent)}
 @media(max-width:520px) {
  .disciplines>.panorama {
-  background-image:linear-gradient(#0d14233d,#0d142370),var(--art);
-  background-position:center,var(--mobile-crop,center 42%);
-  background-size:cover;
+  aspect-ratio:1;
+  height:auto;
+  min-height:0;
+  background:var(--mobile-surface);
  }
- .disciplines>.panorama[data-game=dota2] {--mobile-crop:center,74% 25%}
- .disciplines>.panorama[data-game=cs2] {--mobile-crop:55% 42%}
- .disciplines>.panorama[data-game=fc] {--mobile-crop:center,57% 31%}
+ .disciplines>.panorama[data-game=dota2] {--mobile-surface:linear-gradient(145deg,#561f2c,#27151d)}
+ .disciplines>.panorama[data-game=cs2] {--mobile-surface:linear-gradient(145deg,#f3cf9b 4%,#e6a650 48%,#805530 78%,#28272a)}
+ .disciplines>.panorama[data-game=fc] {--mobile-surface:linear-gradient(145deg,#30343b,#14171c)}
  .disciplines>.panorama>svg {display:none}
  .disciplines>.panorama .fullBrand {
   inset-inline-start:auto;
   width:calc(100% - 12px);
-  height:62px;
+  height:calc(100% - 12px);
   transform:none;
  }
 }
